@@ -30,8 +30,20 @@
       "value": ""
     },
     {
+      "key": "anotherMembershipId",
+      "value": ""
+    },
+    {
       "key": "residentAccessToken",
       "value": ""
+    },
+    {
+      "key": "scheduledMembershipId",
+      "value": ""
+    },
+    {
+      "key": "scheduledEffectiveFrom",
+      "value": "2026-12-28T14:00:00.000Z"
     }
   ],
   "item": [
@@ -445,6 +457,309 @@
             },
             "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/members/{{membershipId}}"
           }
+        }
+      ]
+    },
+    {
+      "name": "Manager Assignments",
+      "item": [
+        {
+          "name": "Test 1 - Assign Meal Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Meal Manager assignment returns 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('membershipId', pm.response.json().assignment.membershipId || pm.collectionVariables.get('membershipId'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{membershipId}}\",\n  \"managerType\": \"MEAL_MANAGER\",\n  \"effectiveFrom\": \"2026-12-27T14:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          }
+        },
+        {
+          "name": "Test 2 - Assign Rice Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rice Manager assignment returns 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{membershipId}}\",\n  \"managerType\": \"RICE_MANAGER\",\n  \"effectiveFrom\": \"2026-12-27T14:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          }
+        },
+        {
+          "name": "Test 3 - Replace Meal Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Meal Manager replacement returns 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{anotherMembershipId}}\",\n  \"managerType\": \"MEAL_MANAGER\",\n  \"effectiveFrom\": \"2026-12-27T15:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          }
+        },
+        {
+          "name": "Test 4 - Schedule Manager Assignment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Scheduled assignment returns 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Assignment is scheduled', function () {",
+                  "    pm.expect(data.assignment.isScheduled).to.eql(true);",
+                  "  });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{scheduledMembershipId}}\",\n  \"managerType\": \"MEAL_MANAGER\",\n  \"effectiveFrom\": \"{{scheduledEffectiveFrom}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          }
+        },
+        {
+          "name": "View Assignment History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          }
+        },
+        {
+          "name": "View Meal Manager History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments?managerType=MEAL_MANAGER"
+          }
+        },
+        {
+          "name": "View Rice Manager History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments?managerType=RICE_MANAGER"
+          }
+        },
+        {
+          "name": "View Current Managers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments/current"
+          }
+        },
+        {
+          "name": "Permission - Resident Cannot Assign Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{membershipId}}\",\n  \"managerType\": \"MEAL_MANAGER\",\n  \"effectiveFrom\": \"2026-12-27T16:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Resident is forbidden from assigning managers', function () {",
+                  "  pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Permission - Inactive Membership Cannot Be Assigned",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{inactiveMembershipId}}\",\n  \"managerType\": \"MEAL_MANAGER\",\n  \"effectiveFrom\": \"2026-12-27T16:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Inactive membership is rejected', function () {",
+                  "  pm.expect([400, 404, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Permission - Cross Workspace Assignment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{foreignWorkspaceMembershipId}}\",\n  \"managerType\": \"MEAL_MANAGER\",\n  \"effectiveFrom\": \"2026-12-27T16:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/manager-assignments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Cross-workspace membership is rejected', function () {",
+                  "  pm.expect([400, 403, 404, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         }
       ]
     }

@@ -17,6 +17,7 @@ import invitationRoutes, {
   workspaceInvitationRouter,
 } from "./modules/invitations/invitation.routes.js";
 
+import managerAssignmentRoutes from "./modules/manager-assignments/manager-assignment.routes.js";
 import membershipRoutes from "./modules/memberships/membership.routes.js";
 
 const app = express();
@@ -55,6 +56,10 @@ app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/invitations", invitationRoutes);
 app.use("/api/workspaces/:workspaceId/invitations", workspaceInvitationRouter);
 app.use("/api/workspaces/:workspaceId/members", membershipRoutes);
+app.use(
+  "/api/workspaces/:workspaceId/manager-assignments",
+  managerAssignmentRoutes,
+);
 
 app.use((req, res) => {
   res.status(404).json({

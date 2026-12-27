@@ -32,8 +32,8 @@ enum WorkspaceRole {
 }
 
 enum ManagerType {
-  MEAL
-  RICE
+  MEAL_MANAGER
+  RICE_MANAGER
 }
 
 enum InvitationStatus {
@@ -319,22 +319,20 @@ model Invitation {
 }
 
 model ManagerAssignment {
-  id           String @id @default(uuid()) @db.Uuid
-  workspaceId  String @db.Uuid
-  membershipId String @db.Uuid
-
+  id            String      @id @default(uuid()) @db.Uuid
+  workspaceId   String      @db.Uuid
+  membershipId  String      @db.Uuid
   managerType   ManagerType
   effectiveFrom DateTime
   effectiveTo   DateTime?
-  assignedById  String?     @db.Uuid
+  assignedById  String      @db.Uuid
+  createdAt     DateTime    @default(now())
 
-  createdAt DateTime @default(now())
-
-  workspace  Workspace  @relation(fields: [workspaceId], references: [id])
-  membership Membership @relation(fields: [membershipId], references: [id])
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
 
   @@index([workspaceId, managerType, effectiveFrom])
-  @@index([membershipId])
+  @@index([membershipId, managerType])
 }
 
 // ==========================================

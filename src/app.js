@@ -18,6 +18,7 @@ import invitationRoutes, {
 } from "./modules/invitations/invitation.routes.js";
 
 import managerAssignmentRoutes from "./modules/manager-assignments/manager-assignment.routes.js";
+import mealPlanRoutes from "./modules/meal-plans/meal-plan.routes.js";
 import membershipRoutes from "./modules/memberships/membership.routes.js";
 import monthlyCycleRoutes from "./modules/monthly-cycles/monthly-cycle.routes.js";
 
@@ -62,6 +63,7 @@ app.use(
   managerAssignmentRoutes,
 );
 app.use("/api/workspaces/:workspaceId/monthly-cycles", monthlyCycleRoutes);
+app.use("/api/workspaces/:workspaceId/meal-plans", mealPlanRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

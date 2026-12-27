@@ -56,6 +56,30 @@
     {
       "key": "cycleId",
       "value": ""
+    },
+    {
+      "key": "riceManagerAccessToken",
+      "value": ""
+    },
+    {
+      "key": "thirdMembershipId",
+      "value": ""
+    },
+    {
+      "key": "fourthMembershipId",
+      "value": ""
+    },
+    {
+      "key": "fifthMembershipId",
+      "value": ""
+    },
+    {
+      "key": "mealDate",
+      "value": "2026-12-29"
+    },
+    {
+      "key": "invalidCategory",
+      "value": "INVALID_CATEGORY"
     }
   ],
   "item": [
@@ -1106,6 +1130,269 @@
             ],
             "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}"
           }
+        }
+      ]
+    },
+    {
+      "name": "Meal Plan Testing",
+      "item": [
+        {
+          "name": "Test 1 - Read Daily Plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Daily plans retrieved', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 2 - Bulk Save All Meal Plans",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plans\": [\n    { \"membershipId\": \"{{membershipId}}\", \"category\": \"FULL_PLAN_1\" },\n    { \"membershipId\": \"{{anotherMembershipId}}\", \"category\": \"FULL_PLAN_2\" },\n    { \"membershipId\": \"{{thirdMembershipId}}\", \"category\": \"HALF_PLAN_1\" },\n    { \"membershipId\": \"{{fourthMembershipId}}\", \"category\": \"HALF_PLAN_2\" },\n    { \"membershipId\": \"{{fifthMembershipId}}\", \"category\": \"OFF\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bulk meal plans saved', function () {",
+                  "  pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 3 - Review Daily Plans",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}/review"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Daily plans reviewed', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 4 - Publish Daily Plans",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}/publish"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Daily plans published', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 5 - Resident Read Published Plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Resident can read published plans', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 5 - Rice Manager Read Published Plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{riceManagerAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rice Manager can read published plans', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 6 - Resident Cannot Bulk Save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plans\": [\n    { \"membershipId\": \"{{membershipId}}\", \"category\": \"FULL_PLAN_1\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Resident receives 403 Forbidden', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 7 - Review Incomplete Daily Plans",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}/review"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Incomplete plans return 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test 8 - Invalid Meal Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plans\": [\n    { \"membershipId\": \"{{membershipId}}\", \"category\": \"{{invalidCategory}}\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/meal-plans/{{cycleId}}/{{mealDate}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid category rejected', function () {",
+                  "  pm.expect([400, 422]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

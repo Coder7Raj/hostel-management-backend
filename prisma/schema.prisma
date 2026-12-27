@@ -162,11 +162,12 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  memberships       Membership[]
-  createdWorkspaces Workspace[]      @relation("WorkspaceCreator")
-  invitations       Invitation[]     @relation("InvitationCreator")
-  attachments       Attachment[]
-  sessions          RefreshSession[]
+  memberships           Membership[]
+  createdWorkspaces     Workspace[]            @relation("WorkspaceCreator")
+  invitations           Invitation[]           @relation("InvitationCreator")
+  attachments           Attachment[]
+  sessions              RefreshSession[]
+  invitationRedemptions InvitationRedemption[]
 
   @@index([phone])
 }
@@ -227,23 +228,40 @@ model Membership {
   workspace Workspace @relation(fields: [workspaceId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
 
-  roles              MembershipRole[]
-  managerAssignments ManagerAssignment[]
-  mealPlans          MealPlan[]
-  moneyTransactions  MoneyTransaction[]
-  riceTransactions   RiceTransaction[]
-  expensesCreated    Expense[]                @relation("ExpenseCreator")
-  expenseAllocations ExpenseAllocation[]
-  riceSalesCreated   RiceSale[]               @relation("RiceSaleCreator")
-  groupFundEntries   GroupFundTransaction[]   @relation("GroupFundActor")
-  settlements        ResidentSettlement[]
-  monthlyStatements  MonthlyAccountSnapshot[]
-  auditLogs          AuditLog[]               @relation("AuditMembership")
-  notifications      Notification[]
+  roles                 MembershipRole[]
+  managerAssignments    ManagerAssignment[]
+  mealPlans             MealPlan[]
+  moneyTransactions     MoneyTransaction[]
+  riceTransactions      RiceTransaction[]
+  expensesCreated       Expense[]                @relation("ExpenseCreator")
+  expenseAllocations    ExpenseAllocation[]
+  riceSalesCreated      RiceSale[]               @relation("RiceSaleCreator")
+  groupFundEntries      GroupFundTransaction[]   @relation("GroupFundActor")
+  settlements           ResidentSettlement[]
+  monthlyStatements     MonthlyAccountSnapshot[]
+  auditLogs             AuditLog[]               @relation("AuditMembership")
+  notifications         Notification[]
+  invitationRedemptions InvitationRedemption[]
 
   @@unique([workspaceId, userId])
   @@index([workspaceId, status])
   @@index([userId])
+}
+
+model InvitationRedemption {
+  id           String   @id @default(uuid()) @db.Uuid
+  invitationId String   @db.Uuid
+  userId       String   @db.Uuid
+  membershipId String?  @db.Uuid
+  redeemedAt   DateTime @default(now())
+
+  invitation Invitation  @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  membership Membership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+
+  @@unique([invitationId, userId])
+  @@index([userId])
+  @@index([membershipId])
 }
 
 model MembershipRole {
@@ -293,6 +311,8 @@ model Invitation {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id])
   createdBy User      @relation("InvitationCreator", fields: [createdById], references: [id])
+
+  redemptions InvitationRedemption[]
 
   @@index([workspaceId, status])
   @@index([expiresAt])

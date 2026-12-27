@@ -3,24 +3,20 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
-
 import { env } from "./config/env.js";
-
-import authRoutes from "./modules/auth/auth.routes.js";
-import healthRoutes from "./modules/health/health.routes.js";
-import userRoutes from "./modules/users/user.routes.js";
-import workspaceRoutes from "./modules/workspaces/workspace.routes.js";
-
 import { errorHandler } from "./middleware/error-handler.js";
-
+import authRoutes from "./modules/auth/auth.routes.js";
+import financeRoutes from "./modules/finance/finance.routes.js";
+import healthRoutes from "./modules/health/health.routes.js";
 import invitationRoutes, {
   workspaceInvitationRouter,
 } from "./modules/invitations/invitation.routes.js";
-
 import managerAssignmentRoutes from "./modules/manager-assignments/manager-assignment.routes.js";
 import mealPlanRoutes from "./modules/meal-plans/meal-plan.routes.js";
 import membershipRoutes from "./modules/memberships/membership.routes.js";
 import monthlyCycleRoutes from "./modules/monthly-cycles/monthly-cycle.routes.js";
+import userRoutes from "./modules/users/user.routes.js";
+import workspaceRoutes from "./modules/workspaces/workspace.routes.js";
 
 const app = express();
 
@@ -64,6 +60,7 @@ app.use(
 );
 app.use("/api/workspaces/:workspaceId/monthly-cycles", monthlyCycleRoutes);
 app.use("/api/workspaces/:workspaceId/meal-plans", mealPlanRoutes);
+app.use("/api/workspaces/:workspaceId/finance", financeRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

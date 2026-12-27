@@ -44,6 +44,18 @@
     {
       "key": "scheduledEffectiveFrom",
       "value": "2026-12-28T14:00:00.000Z"
+    },
+    {
+      "key": "inactiveMembershipId",
+      "value": ""
+    },
+    {
+      "key": "foreignWorkspaceMembershipId",
+      "value": ""
+    },
+    {
+      "key": "cycleId",
+      "value": ""
     }
   ],
   "item": [
@@ -760,6 +772,340 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Monthly Cycles",
+      "item": [
+        {
+          "name": "Test 1 - Create December 2026 Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cycle created successfully', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.collectionVariables.set('cycleId', cycle.id);",
+                  "  pm.test('Cycle status is DRAFT', function () {",
+                  "    pm.expect(cycle.status).to.eql('DRAFT');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 2026,\n  \"month\": 12\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles"
+          }
+        },
+        {
+          "name": "Test 2 - Duplicate Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Duplicate cycle returns 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 2026,\n  \"month\": 12\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles"
+          }
+        },
+        {
+          "name": "List Monthly Cycles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles"
+          }
+        },
+        {
+          "name": "Get Cycle Details and History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}"
+          }
+        },
+        {
+          "name": "Test 3 - Open Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cycle opened successfully', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.test('Cycle status is OPEN', function () {",
+                  "    pm.expect(cycle.status).to.eql('OPEN');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}/open"
+          }
+        },
+        {
+          "name": "Test 4 - Ready for Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cycle submitted for review', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.test('Cycle status is READY_FOR_REVIEW', function () {",
+                  "    pm.expect(cycle.status).to.eql('READY_FOR_REVIEW');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}/ready-for-review"
+          }
+        },
+        {
+          "name": "Test 5 - Close Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cycle closed successfully', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.test('Cycle status is CLOSED', function () {",
+                  "    pm.expect(cycle.status).to.eql('CLOSED');",
+                  "  });",
+                  "  pm.test('closedAt is populated', function () {",
+                  "    pm.expect(cycle.closedAt).to.exist;",
+                  "  });",
+                  "  pm.test('closeVersion is populated', function () {",
+                  "    pm.expect(cycle.closeVersion).to.be.above(0);",
+                  "  });",
+                  "  pm.collectionVariables.set('firstCloseVersion', cycle.closeVersion);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}/close"
+          }
+        },
+        {
+          "name": "Test 6 - Reopen Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cycle reopened successfully', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.test('Cycle status is REOPENED', function () {",
+                  "    pm.expect(cycle.status).to.eql('REOPENED');",
+                  "  });",
+                  "  pm.test('Reopen count incremented', function () {",
+                  "    pm.expect(cycle.reopenCount).to.be.above(0);",
+                  "  });",
+                  "  pm.test('Reopen reason saved', function () {",
+                  "    pm.expect(JSON.stringify(data)).to.include('Correcting historical operational records.');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Correcting historical operational records.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}/reopen"
+          }
+        },
+        {
+          "name": "Test 7 - Close Cycle Again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cycle closed again successfully', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.test('Cycle status is CLOSED', function () {",
+                  "    pm.expect(cycle.status).to.eql('CLOSED');",
+                  "  });",
+                  "  pm.test('closeVersion incremented again', function () {",
+                  "    pm.expect(cycle.closeVersion).to.be.above(",
+                  "      Number(pm.collectionVariables.get('firstCloseVersion'))",
+                  "    );",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}/close"
+          }
+        },
+        {
+          "name": "Verify Final Cycle Details and History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Final cycle details retrieved', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const cycle = data.cycle || data;",
+                  "  pm.test('Final status is CLOSED', function () {",
+                  "    pm.expect(cycle.status).to.eql('CLOSED');",
+                  "  });",
+                  "  pm.test('Cycle event history exists', function () {",
+                  "    pm.expect(data).to.have.property('history');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/monthly-cycles/{{cycleId}}"
+          }
         }
       ]
     }

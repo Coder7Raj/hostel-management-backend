@@ -19,6 +19,7 @@ import invitationRoutes, {
 
 import managerAssignmentRoutes from "./modules/manager-assignments/manager-assignment.routes.js";
 import membershipRoutes from "./modules/memberships/membership.routes.js";
+import monthlyCycleRoutes from "./modules/monthly-cycles/monthly-cycle.routes.js";
 
 const app = express();
 
@@ -60,6 +61,7 @@ app.use(
   "/api/workspaces/:workspaceId/manager-assignments",
   managerAssignmentRoutes,
 );
+app.use("/api/workspaces/:workspaceId/monthly-cycles", monthlyCycleRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

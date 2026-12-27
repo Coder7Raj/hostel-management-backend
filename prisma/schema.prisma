@@ -146,6 +146,14 @@ enum AuditAction {
   LEAVE
 }
 
+enum MonthlyCycleStatus {
+  DRAFT
+  OPEN
+  READY_FOR_REVIEW
+  CLOSED
+  REOPENED
+}
+
 // ==========================================
 // USER AND WORKSPACE
 // ==========================================
@@ -350,11 +358,17 @@ model MonthlyCycle {
   startsAt DateTime
   endsAt   DateTime
 
+  openedAt     DateTime?
+  openedById   String?   @db.Uuid
   closedAt     DateTime?
   closedById   String?   @db.Uuid
   reopenedAt   DateTime?
   reopenedById String?   @db.Uuid
   reopenReason String?
+  readyAt      DateTime?
+  readyById    String?   @db.Uuid
+  closeVersion Int       @default(0)
+  reopenCount  Int       @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -370,9 +384,26 @@ model MonthlyCycle {
   groupFundEntries  GroupFundTransaction[]
   settlements       ResidentSettlement[]
   accountSnapshots  MonthlyAccountSnapshot[]
+  events            MonthlyCycleEvent[]
 
   @@unique([workspaceId, year, month])
   @@index([workspaceId, status])
+}
+
+model MonthlyCycleEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  cycleId     String   @db.Uuid
+  actorUserId String   @db.Uuid
+  fromStatus  String?
+  toStatus    String
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  cycle MonthlyCycle @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, cycleId, createdAt])
+  @@index([actorUserId])
 }
 
 // ==========================================

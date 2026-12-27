@@ -1,10 +1,17 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 
 import { env } from "./config/env.js";
+
+import authRoutes from "./modules/auth/auth.routes.js";
 import healthRoutes from "./modules/health/health.routes.js";
+import userRoutes from "./modules/users/user.routes.js";
+import workspaceRoutes from "./modules/workspaces/workspace.routes.js";
+
+import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
 
@@ -21,6 +28,7 @@ app.use(
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 if (env.NODE_ENV !== "test") {
   app.use(morgan("dev"));
@@ -35,8 +43,10 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/health", healthRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/workspaces", workspaceRoutes);
 
-// Handle unknown routes.
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -44,19 +54,6 @@ app.use((req, res) => {
   });
 });
 
-// Central error handler.
-app.use((error, req, res, next) => {
-  console.error(error);
-
-  if (res.headersSent) {
-    return next(error);
-  }
-
-  res.status(error.status || 500).json({
-    success: false,
-    message:
-      env.NODE_ENV === "production" ? "Internal server error." : error.message,
-  });
-});
+app.use(errorHandler);
 
 export default app;

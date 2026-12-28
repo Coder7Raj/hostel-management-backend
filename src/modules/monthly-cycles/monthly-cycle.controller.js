@@ -22,6 +22,9 @@ export async function createCycleController(req, res) {
     ...data,
     workspaceId: req.workspaceId,
     actorUserId: req.user.id,
+    actorMembershipId: req.membership.id,
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent"),
   });
 
   res.status(201).json({
@@ -60,6 +63,9 @@ export async function openCycleController(req, res) {
     workspaceId: req.workspaceId,
     cycleId,
     actorUserId: req.user.id,
+    actorMembershipId: req.membership.id,
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent"),
   });
 
   res.json({ success: true, data: cycle });
@@ -72,6 +78,9 @@ export async function readyCycleController(req, res) {
     workspaceId: req.workspaceId,
     cycleId,
     actorUserId: req.user.id,
+    actorMembershipId: req.membership.id,
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent"),
   });
 
   res.json({ success: true, data: cycle });
@@ -101,6 +110,9 @@ export async function reopenCycleController(req, res) {
     workspaceId: req.workspaceId,
     cycleId,
     actorUserId: req.user.id,
+    actorMembershipId: req.membership.id,
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent"),
     reason,
   });
 

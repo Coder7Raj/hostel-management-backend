@@ -92,12 +92,15 @@ export const createRiceAdjustmentController = asyncHandler(async (req, res) => {
     transactionId: req.params.transactionId,
     actorUserId: req.user.id,
     actorMembershipId: req.membership.id,
+    isHistoricalCorrection: req.isHistoricalCorrection === true,
     input,
   });
 
   res.status(201).json({
     success: true,
-    message: "Rice adjustment recorded. Original transaction preserved.",
+    message: req.isHistoricalCorrection
+      ? "Historical rice correction recorded. Original transaction preserved."
+      : "Rice adjustment recorded. Original transaction preserved.",
     data: result,
   });
 });

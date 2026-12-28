@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { authenticate } from "../../middleware/authenticate.js";
+import { requireCycleManagerAccess } from "../../middleware/require-cycle-manager-access.js";
 import { requireManagerAssignment } from "../../middleware/require-manager-assignment.js";
 import { requireOpenCycle } from "../../middleware/require-open-cycle.js";
 import { requireRole } from "../../middleware/require-role.js";
@@ -43,6 +44,13 @@ router.post(
   requireRole("RICE_MANAGER"),
   requireManagerAssignment("RICE_MANAGER"),
   requireOpenCycle,
+  createRiceAdjustmentController,
+);
+
+router.post(
+  "/:cycleId/transactions/:transactionId/historical-corrections",
+  requireRole("RICE_MANAGER"),
+  requireCycleManagerAccess("RICE_MANAGER"),
   createRiceAdjustmentController,
 );
 

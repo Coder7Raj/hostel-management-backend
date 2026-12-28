@@ -32,9 +32,44 @@ async function addCycleEvent(
   });
 }
 
+async function addCycleAudit(
+  tx,
+  {
+    workspaceId,
+    membershipId,
+    actorUserId,
+    cycleId,
+    action,
+    oldValues,
+    newValues,
+    reason,
+    ipAddress,
+    userAgent,
+  },
+) {
+  await tx.auditLog.create({
+    data: {
+      workspaceId,
+      membershipId,
+      actorUserId,
+      action,
+      entityType: "MONTHLY_CYCLE",
+      entityId: cycleId,
+      oldValues: oldValues ?? undefined,
+      newValues: newValues ?? undefined,
+      reason: reason ?? undefined,
+      ipAddress: ipAddress ?? undefined,
+      userAgent: userAgent ?? undefined,
+    },
+  });
+}
+
 export async function createMonthlyCycle({
   workspaceId,
   actorUserId,
+  actorMembershipId,
+  ipAddress,
+  userAgent,
   year,
   month,
 }) {
@@ -60,6 +95,25 @@ export async function createMonthlyCycle({
         fromStatus: null,
         toStatus: "DRAFT",
         reason: "Monthly cycle created.",
+      });
+
+      await addCycleAudit(tx, {
+        workspaceId,
+        membershipId: actorMembershipId,
+        actorUserId,
+        cycleId: cycle.id,
+        action: "CREATE",
+        oldValues: null,
+        newValues: {
+          year,
+          month,
+          status: "DRAFT",
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+        },
+        reason: "Monthly cycle created.",
+        ipAddress,
+        userAgent,
       });
 
       return cycle;
@@ -115,6 +169,9 @@ async function transitionCycle({
   allowedStatuses,
   nextStatus,
   reason,
+  actorMembershipId,
+  ipAddress,
+  userAgent,
 }) {
   return prisma.$transaction(
     async (tx) => {
@@ -194,6 +251,29 @@ async function transitionCycle({
         reason,
       });
 
+      await addCycleAudit(tx, {
+        workspaceId,
+        membershipId: actorMembershipId,
+        actorUserId,
+        cycleId,
+        action: nextStatus === "REOPENED" ? "REOPEN" : "UPDATE",
+        oldValues: {
+          status: cycle.status,
+        },
+        newValues: {
+          status: nextStatus,
+          ...(nextStatus === "REOPENED"
+            ? {
+                reopenCount: cycle.reopenCount + 1,
+                reopenReason: reason,
+              }
+            : {}),
+        },
+        reason,
+        ipAddress,
+        userAgent,
+      });
+
       return tx.monthlyCycle.findUnique({
         where: { id: cycleId },
       });
@@ -204,21 +284,41 @@ async function transitionCycle({
   );
 }
 
-export function openMonthlyCycle({ workspaceId, cycleId, actorUserId }) {
+export function openMonthlyCycle({
+  workspaceId,
+  cycleId,
+  actorUserId,
+  actorMembershipId,
+  ipAddress,
+  userAgent,
+}) {
   return transitionCycle({
     workspaceId,
     cycleId,
     actorUserId,
+    actorMembershipId,
+    ipAddress,
+    userAgent,
     allowedStatuses: ["DRAFT"],
     nextStatus: "OPEN",
   });
 }
 
-export function markCycleReadyForReview({ workspaceId, cycleId, actorUserId }) {
+export function markCycleReadyForReview({
+  workspaceId,
+  cycleId,
+  actorUserId,
+  actorMembershipId,
+  ipAddress,
+  userAgent,
+}) {
   return transitionCycle({
     workspaceId,
     cycleId,
     actorUserId,
+    actorMembershipId,
+    ipAddress,
+    userAgent,
     allowedStatuses: ["OPEN"],
     nextStatus: "READY_FOR_REVIEW",
   });
@@ -243,6 +343,9 @@ export async function reopenMonthlyCycle({
   cycleId,
   actorUserId,
   reason,
+  actorMembershipId,
+  ipAddress,
+  userAgent,
 }) {
   const cycle = await prisma.monthlyCycle.findFirst({
     where: {
@@ -276,6 +379,9 @@ export async function reopenMonthlyCycle({
     workspaceId,
     cycleId,
     actorUserId,
+    actorMembershipId,
+    ipAddress,
+    userAgent,
     allowedStatuses: ["CLOSED"],
     nextStatus: "REOPENED",
     reason,

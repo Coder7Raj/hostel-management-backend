@@ -36,6 +36,19 @@ function assertCycleOpen(cycle) {
   }
 }
 
+function assertCycleAllowsAdjustment(cycle, isHistoricalCorrection) {
+  const expectedStatus = isHistoricalCorrection ? "REOPENED" : "OPEN";
+
+  if (cycle.status !== expectedStatus) {
+    throw new HttpError(
+      409,
+      isHistoricalCorrection
+        ? "Historical rice corrections require a REOPENED monthly cycle."
+        : "Rice adjustments require an OPEN monthly cycle.",
+    );
+  }
+}
+
 async function getEligibleMembership(tx, workspaceId, membershipId, date) {
   const membership = await tx.membership.findFirst({
     where: {
@@ -323,12 +336,12 @@ export async function createRiceAdjustment({
   transactionId,
   actorUserId,
   actorMembershipId,
+  isHistoricalCorrection = false,
   input,
 }) {
   return prisma.$transaction(async (tx) => {
     const cycle = await getCycle(tx, workspaceId, cycleId);
-    assertCycleOpen(cycle);
-
+    assertCycleAllowsAdjustment(cycle, isHistoricalCorrection);
     const original = await tx.riceTransaction.findFirst({
       where: {
         id: transactionId,
@@ -340,6 +353,8 @@ export async function createRiceAdjustment({
     if (!original) {
       throw new HttpError(404, "Rice transaction not found.");
     }
+
+    assertDateInsideCycle(original.transactionDate, cycle);
 
     if (original.type === "ADJUSTMENT") {
       throw new HttpError(
@@ -427,6 +442,7 @@ export async function createRiceAdjustment({
         correctedSignedBowls: input.correctedSignedBowls,
         adjustmentSignedBowls: fromHundredths(difference),
         originalTransactionId: original.id,
+        historicalCorrection: isHistoricalCorrection,
       },
     });
 

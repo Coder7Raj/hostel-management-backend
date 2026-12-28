@@ -31,3 +31,19 @@ export const createExpenseSchema = z.object({
 export const cycleParamSchema = z.object({
   cycleId: z.string().uuid(),
 });
+
+export const historicalExpenseCorrectionSchema = z
+  .object({
+    category: z.enum(["AUNTY", "WOOD", "DETERGENT", "OTHER"]).optional(),
+    title: z.string().trim().min(2).max(120).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    // totalAmount: positiveDecimalSchema.optional(),
+    totalAmount: amountSchema.optional(),
+    expenseDate: dateSchema.optional(),
+    receiptFileId: z.string().uuid().nullable().optional(),
+    reason: z.string().trim().min(5).max(1000),
+  })
+  .refine(
+    (data) => Object.keys(data).some((key) => key !== "reason"),
+    "Provide at least one expense field to correct.",
+  );

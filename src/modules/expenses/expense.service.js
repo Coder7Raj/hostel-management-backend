@@ -175,20 +175,30 @@ export async function createExpense({
       // Expense allocations are debits to each resident's money account.
       // Zero-paisa allocations are retained in ExpenseAllocation but do not
       // create meaningless zero-value ledger transactions.
-      const ledgerRows = allocations
-        .filter((allocation) => toPaisa(allocation.amount) > 0n)
+      const savedAllocations = await tx.expenseAllocation.findMany({
+        where: { expenseId: expense.id },
+        select: {
+          id: true,
+          membershipId: true,
+          amount: true,
+        },
+      });
+
+      const ledgerRows = savedAllocations
+        .filter((allocation) => toPaisa(allocation.amount.toString()) > 0n)
         .map((allocation) => ({
           workspaceId,
           cycleId,
           membershipId: allocation.membershipId,
+          expenseAllocationId: allocation.id,
           type: "EXPENSE_ALLOCATION",
-          signedAmount: fromPaisa(-toPaisa(allocation.amount)),
+          signedAmount: fromPaisa(-toPaisa(allocation.amount.toString())),
           transactionDate: expenseDate,
           description: `${data.category}: ${data.title}`,
           actorUserId,
         }));
 
-      if (ledgerRows.length) {
+      if (ledgerRows.length > 0) {
         await tx.moneyTransaction.createMany({
           data: ledgerRows,
         });
@@ -227,6 +237,304 @@ export async function createExpense({
       });
 
       return serializeExpense(createdExpense);
+    },
+    {
+      isolationLevel: "Serializable",
+    },
+  );
+}
+
+export async function correctHistoricalExpense({
+  workspaceId,
+  cycleId,
+  expenseId,
+  actorUserId,
+  actorMembershipId,
+  data,
+}) {
+  const expenseDate =
+    data.expenseDate !== undefined
+      ? parseExpenseDate(data.expenseDate)
+      : undefined;
+
+  return prisma.$transaction(
+    async (tx) => {
+      const cycle = await getCycle(tx, workspaceId, cycleId);
+
+      if (cycle.status !== "REOPENED") {
+        throw new HttpError(
+          409,
+          "Historical expense corrections require a reopened cycle.",
+        );
+      }
+
+      const existing = await tx.expense.findFirst({
+        where: {
+          id: expenseId,
+          workspaceId,
+          cycleId,
+        },
+        include: {
+          allocations: {
+            include: {
+              ledgerTransactions: true,
+            },
+          },
+          corrections: {
+            orderBy: { revision: "desc" },
+            take: 1,
+            include: {
+              allocations: {
+                include: {
+                  ledgerTransactions: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new HttpError(404, "Expense not found.");
+      }
+
+      const latestCorrection = existing.corrections[0] ?? null;
+
+      const current = latestCorrection
+        ? {
+            category: latestCorrection.category,
+            title: latestCorrection.title,
+            description: latestCorrection.description,
+            totalAmount: latestCorrection.totalAmount,
+            expenseDate: latestCorrection.expenseDate,
+            receiptFileId: latestCorrection.receiptFileId,
+            allocations: latestCorrection.allocations,
+          }
+        : {
+            category: existing.category,
+            title: existing.title,
+            description: existing.description,
+            totalAmount: existing.totalAmount,
+            expenseDate: existing.expenseDate,
+            receiptFileId: existing.receiptFileId,
+            allocations: existing.allocations,
+          };
+
+      const next = {
+        category: data.category ?? current.category,
+        title: data.title ?? current.title,
+        description:
+          data.description !== undefined
+            ? data.description
+            : current.description,
+        totalAmount: data.totalAmount ?? current.totalAmount,
+        expenseDate: expenseDate ?? current.expenseDate,
+        receiptFileId:
+          data.receiptFileId !== undefined
+            ? data.receiptFileId
+            : current.receiptFileId,
+      };
+
+      assertExpenseDateInsideCycle(next.expenseDate, cycle);
+
+      if (current.allocations.length === 0) {
+        throw new HttpError(
+          409,
+          "This expense has no allocation records and cannot be safely corrected.",
+        );
+      }
+
+      // Validate every previous allocation before creating any reversal.
+      // Positive allocations must have exactly one linked original debit.
+      const allocationDebits = [];
+
+      for (const allocation of current.allocations) {
+        const allocationPaisa = toPaisa(allocation.amount.toString());
+
+        const linkedDebits = allocation.ledgerTransactions.filter(
+          (transaction) =>
+            transaction.type === "EXPENSE_ALLOCATION" &&
+            toPaisa(transaction.signedAmount.toString()) < 0n,
+        );
+
+        if (allocationPaisa > 0n && linkedDebits.length !== 1) {
+          throw new HttpError(
+            409,
+            "An expense allocation has no unique linked ledger debit. Reconcile this legacy allocation before correcting the expense.",
+          );
+        }
+
+        if (allocationPaisa === 0n && linkedDebits.length > 0) {
+          throw new HttpError(
+            409,
+            "A zero-value allocation unexpectedly has a linked debit. Manual reconciliation is required.",
+          );
+        }
+
+        if (linkedDebits.length === 1) {
+          const debit = linkedDebits[0];
+
+          if (toPaisa(debit.signedAmount.toString()) !== -allocationPaisa) {
+            throw new HttpError(
+              409,
+              "The linked ledger debit does not match its allocation. Manual reconciliation is required.",
+            );
+          }
+
+          allocationDebits.push({
+            allocation,
+            debit,
+            amountPaisa: allocationPaisa,
+          });
+        }
+      }
+
+      const totalPaisa = toPaisa(next.totalAmount.toString());
+      const memberCount = current.allocations.length;
+
+      if (memberCount === 0) {
+        throw new HttpError(
+          409,
+          "No eligible resident allocations are available.",
+        );
+      }
+
+      // Distribute every paisa. Any remainder goes to the first
+      // allocations in their existing stable order.
+      const baseShare = totalPaisa / BigInt(memberCount);
+      const remainder = totalPaisa % BigInt(memberCount);
+
+      const correctedAllocations = current.allocations.map(
+        (allocation, index) => ({
+          membershipId: allocation.membershipId,
+          eligibilitySnapshot: allocation.eligibilitySnapshot,
+          amountPaisa: baseShare + (BigInt(index) < remainder ? 1n : 0n),
+        }),
+      );
+
+      const revision = (latestCorrection?.revision ?? 0) + 1;
+
+      const correction = await tx.expenseCorrection.create({
+        data: {
+          workspaceId,
+          cycleId,
+          expenseId: existing.id,
+          revision,
+          category: next.category,
+          title: next.title,
+          description: next.description,
+          totalAmount: fromPaisa(totalPaisa),
+          expenseDate: next.expenseDate,
+          receiptFileId: next.receiptFileId,
+          reason: data.reason,
+          actorUserId,
+        },
+      });
+
+      // Reverse each previous allocation debit.
+      for (const item of allocationDebits) {
+        await tx.moneyTransaction.create({
+          data: {
+            workspaceId,
+            cycleId,
+            membershipId: item.allocation.membershipId,
+            type: "ADJUSTMENT",
+            signedAmount: fromPaisa(item.amountPaisa),
+            transactionDate: current.expenseDate,
+            description: `Reversal of expense allocation: ${current.title}`,
+            originalTransactionId: item.debit.id,
+            correctionReason: data.reason,
+            actorUserId,
+          },
+        });
+      }
+
+      // Store the new allocation snapshots.
+      await tx.expenseCorrectionAllocation.createMany({
+        data: correctedAllocations.map((allocation) => ({
+          expenseCorrectionId: correction.id,
+          membershipId: allocation.membershipId,
+          amount: fromPaisa(allocation.amountPaisa),
+          eligibilitySnapshot: allocation.eligibilitySnapshot,
+        })),
+      });
+
+      const savedAllocations = await tx.expenseCorrectionAllocation.findMany({
+        where: {
+          expenseCorrectionId: correction.id,
+        },
+        select: {
+          id: true,
+          membershipId: true,
+          amount: true,
+        },
+      });
+
+      // Post the new linked expense debits.
+      const newLedgerRows = savedAllocations
+        .filter((allocation) => toPaisa(allocation.amount.toString()) > 0n)
+        .map((allocation) => ({
+          workspaceId,
+          cycleId,
+          membershipId: allocation.membershipId,
+          expenseCorrectionAllocationId: allocation.id,
+          type: "EXPENSE_ALLOCATION",
+          signedAmount: fromPaisa(-toPaisa(allocation.amount.toString())),
+          transactionDate: next.expenseDate,
+          description: `${next.category}: ${next.title}`,
+          actorUserId,
+        }));
+
+      if (newLedgerRows.length > 0) {
+        await tx.moneyTransaction.createMany({
+          data: newLedgerRows,
+        });
+      }
+
+      await createAudit(tx, {
+        workspaceId,
+        membershipId: actorMembershipId,
+        actorUserId,
+        action: "ADJUST",
+        entityType: "EXPENSE",
+        entityId: existing.id,
+        oldValues: {
+          category: current.category,
+          title: current.title,
+          description: current.description ?? null,
+          totalAmount: current.totalAmount.toString(),
+          expenseDate: current.expenseDate.toISOString(),
+          receiptFileId: current.receiptFileId ?? null,
+          revision: latestCorrection?.revision ?? 0,
+        },
+        newValues: {
+          category: next.category,
+          title: next.title,
+          description: next.description ?? null,
+          totalAmount: totalPaisa.toString(),
+          expenseDate: next.expenseDate.toISOString(),
+          receiptFileId: next.receiptFileId ?? null,
+          revision,
+        },
+        reason: data.reason,
+      });
+
+      return {
+        expenseId: existing.id,
+        correctionId: correction.id,
+        revision,
+        category: correction.category,
+        title: correction.title,
+        totalAmount: correction.totalAmount.toString(),
+        expenseDate: correction.expenseDate,
+        reason: correction.reason,
+        allocations: savedAllocations.map((allocation) => ({
+          membershipId: allocation.membershipId,
+          amount: allocation.amount.toString(),
+        })),
+        reversedLedgerEntries: allocationDebits.length,
+        newLedgerEntries: newLedgerRows.length,
+      };
     },
     {
       isolationLevel: "Serializable",

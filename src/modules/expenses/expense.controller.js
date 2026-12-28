@@ -1,5 +1,9 @@
 import { asyncHandler } from "../../utils/async-handler.js";
-import { createExpense, getExpenses } from "./expense.service.js";
+import {
+  correctHistoricalExpense,
+  createExpense,
+  getExpenses,
+} from "./expense.service.js";
 import { createExpenseSchema, cycleParamSchema } from "./expense.validation.js";
 
 export const createExpenseController = asyncHandler(async (req, res) => {
@@ -34,3 +38,27 @@ export const getExpensesController = asyncHandler(async (req, res) => {
     data: result,
   });
 });
+
+export const correctHistoricalExpenseController = asyncHandler(
+  async (req, res) => {
+    const { cycleId } = cycleParamSchema.parse(req.params);
+
+    const data = historicalExpenseCorrectionSchema.parse(req.body);
+
+    const result = await correctHistoricalExpense({
+      workspaceId: req.workspaceId,
+      cycleId,
+      expenseId: req.params.expenseId,
+      actorUserId: req.user.id,
+      actorMembershipId: req.membership.id,
+      data,
+    });
+
+    res.status(200).json({
+      success: true,
+      message:
+        "Historical expense corrected successfully. Original expense and ledger history preserved.",
+      data: result,
+    });
+  },
+);

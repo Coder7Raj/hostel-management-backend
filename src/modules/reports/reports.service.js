@@ -67,17 +67,49 @@ async function getMembership(workspaceId, membershipId) {
   return membership;
 }
 
-function applyDateFilter(dateField, query) {
-  const filter = {};
+// function applyDateFilter(dateField, query) {
+//   const filter = {};
 
-  if (query.from || query.to) {
-    filter[dateField] = {};
+//   if (query.from || query.to) {
+//     filter[dateField] = {};
 
-    if (query.from) filter[dateField].gte = query.from;
-    if (query.to) filter[dateField].lte = query.to;
-  }
+//     if (query.from) filter[dateField].gte = query.from;
+//     if (query.to) filter[dateField].lte = query.to;
+//   }
 
-  return filter;
+//   return filter;
+// }
+
+function getEffectiveMarketEntry(entry) {
+  const latest = entry.corrections?.[0];
+
+  if (!latest) return entry;
+
+  return {
+    ...entry,
+    title: latest.title,
+    description: latest.description,
+    amount: latest.amount,
+    purchaseDate: latest.purchaseDate,
+    receiptFileId: latest.receiptFileId,
+  };
+}
+
+function getEffectiveExpense(expense) {
+  const latest = expense.corrections?.[0];
+
+  if (!latest) return expense;
+
+  return {
+    ...expense,
+    category: latest.category,
+    title: latest.title,
+    description: latest.description,
+    totalAmount: latest.totalAmount,
+    expenseDate: latest.expenseDate,
+    receiptFileId: latest.receiptFileId,
+    allocations: latest.allocations,
+  };
 }
 
 function paginate(items, page, limit) {
@@ -126,7 +158,12 @@ export async function getMonthlyOverview({ workspaceId, cycleId }) {
 
     prisma.marketEntry.findMany({
       where: { workspaceId, cycleId },
-      orderBy: { purchaseDate: "asc" },
+      include: {
+        corrections: {
+          orderBy: { revision: "desc" },
+          take: 1,
+        },
+      },
     }),
 
     prisma.mealPlan.findMany({
@@ -141,7 +178,16 @@ export async function getMonthlyOverview({ workspaceId, cycleId }) {
 
     prisma.expense.findMany({
       where: { workspaceId, cycleId },
-      include: { allocations: true },
+      include: {
+        allocations: true,
+        corrections: {
+          orderBy: { revision: "desc" },
+          take: 1,
+          include: {
+            allocations: true,
+          },
+        },
+      },
     }),
 
     prisma.moneyTransaction.findMany({
@@ -158,7 +204,10 @@ export async function getMonthlyOverview({ workspaceId, cycleId }) {
     }),
   ]);
 
-  const totalMarketExpense = marketEntries.reduce(
+  const effectiveMarketEntries = marketEntries.map(getEffectiveMarketEntry);
+  const effectiveExpenses = expenses.map(getEffectiveExpense);
+
+  const totalMarketExpense = effectiveMarketEntries.reduce(
     (sum, item) => sum + toPaisa(item.amount),
     0n,
   );
@@ -168,7 +217,7 @@ export async function getMonthlyOverview({ workspaceId, cycleId }) {
     0n,
   );
 
-  const totalExtraExpense = expenses.reduce(
+  const totalExtraExpense = effectiveExpenses.reduce(
     (sum, item) => sum + toPaisa(item.totalAmount),
     0n,
   );
@@ -527,16 +576,32 @@ export async function getMealReport({ workspaceId, cycleId }) {
 export async function getMarketReport({ workspaceId, cycleId, query = {} }) {
   await getCycle(workspaceId, cycleId);
 
-  const where = {
-    workspaceId,
-    cycleId,
-    ...applyDateFilter("purchaseDate", query),
-  };
-
-  const entries = await prisma.marketEntry.findMany({
-    where,
-    orderBy: { purchaseDate: "asc" },
+  // Fetch all entries because a historical correction can change purchaseDate.
+  // Filtering in the database first would use the outdated original date.
+  const rawEntries = await prisma.marketEntry.findMany({
+    where: {
+      workspaceId,
+      cycleId,
+    },
+    include: {
+      corrections: {
+        orderBy: { revision: "desc" },
+        take: 1,
+      },
+    },
   });
+
+  const from = query.from ? new Date(query.from) : null;
+  const to = query.to ? new Date(query.to) : null;
+
+  const entries = rawEntries
+    .map(getEffectiveMarketEntry)
+    .filter((item) => {
+      if (from && item.purchaseDate < from) return false;
+      if (to && item.purchaseDate > to) return false;
+      return true;
+    })
+    .sort((a, b) => a.purchaseDate.getTime() - b.purchaseDate.getTime());
 
   const total = entries.reduce((sum, item) => sum + toPaisa(item.amount), 0n);
 
@@ -546,6 +611,7 @@ export async function getMarketReport({ workspaceId, cycleId, query = {} }) {
       totalExpense: fromPaisa(total),
       currency: "BDT",
     },
+
     ...paginate(
       entries.map((item) => ({
         id: item.id,
@@ -569,7 +635,7 @@ export async function getMarketReport({ workspaceId, cycleId, query = {} }) {
 export async function getExpenseReport({ workspaceId, cycleId }) {
   await getCycle(workspaceId, cycleId);
 
-  const expenses = await prisma.expense.findMany({
+  const rawExpenses = await prisma.expense.findMany({
     where: { workspaceId, cycleId },
     include: {
       allocations: {
@@ -583,9 +649,29 @@ export async function getExpenseReport({ workspaceId, cycleId }) {
           },
         },
       },
+      corrections: {
+        orderBy: { revision: "desc" },
+        take: 1,
+        include: {
+          allocations: {
+            include: {
+              membership: {
+                include: {
+                  user: {
+                    select: { id: true, name: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
-    orderBy: { expenseDate: "asc" },
   });
+
+  const expenses = rawExpenses
+    .map(getEffectiveExpense)
+    .sort((a, b) => a.expenseDate.getTime() - b.expenseDate.getTime());
 
   const categoryTotals = new Map();
   let grandTotal = 0n;

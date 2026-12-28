@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
 import { HttpError } from "../../utils/http-error.js";
+import { closeMonthlyFinancialCycle } from "./monthly-financial.service.js";
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 
@@ -223,22 +224,54 @@ export function markCycleReadyForReview({ workspaceId, cycleId, actorUserId }) {
   });
 }
 
-export function closeMonthlyCycle({ workspaceId, cycleId, actorUserId }) {
-  return transitionCycle({
+export function closeMonthlyCycle({
+  workspaceId,
+  cycleId,
+  actorUserId,
+  actorMembershipId,
+}) {
+  return closeMonthlyFinancialCycle({
     workspaceId,
     cycleId,
     actorUserId,
-    allowedStatuses: ["READY_FOR_REVIEW", "REOPENED"],
-    nextStatus: "CLOSED",
+    actorMembershipId,
   });
 }
 
-export function reopenMonthlyCycle({
+export async function reopenMonthlyCycle({
   workspaceId,
   cycleId,
   actorUserId,
   reason,
 }) {
+  const cycle = await prisma.monthlyCycle.findFirst({
+    where: {
+      id: cycleId,
+      workspaceId,
+    },
+  });
+
+  if (!cycle) {
+    throw new HttpError(404, "Monthly cycle not found.");
+  }
+
+  const laterClosedCycle = await prisma.monthlyCycle.findFirst({
+    where: {
+      workspaceId,
+      status: "CLOSED",
+      startsAt: {
+        gt: cycle.startsAt,
+      },
+    },
+  });
+
+  if (laterClosedCycle) {
+    throw new HttpError(
+      409,
+      "This month cannot be reopened because a later month is already financially closed. A controlled reconciliation is required first.",
+    );
+  }
+
   return transitionCycle({
     workspaceId,
     cycleId,

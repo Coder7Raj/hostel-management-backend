@@ -7,6 +7,7 @@ import { requireWorkspace } from "../../middleware/require-workspace.js";
 import {
   closeCycleController,
   createCycleController,
+  financialSummaryController,
   getCycleController,
   listCyclesController,
   openCycleController,
@@ -22,6 +23,7 @@ router.use(requireRole("MAIN_ADMIN"));
 
 router.post("/", createCycleController);
 router.get("/", listCyclesController);
+router.get("/:cycleId/financial-summary", financialSummaryController);
 router.get("/:cycleId", getCycleController);
 
 router.post("/:cycleId/open", openCycleController);

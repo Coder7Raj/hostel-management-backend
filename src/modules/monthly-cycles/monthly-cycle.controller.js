@@ -13,6 +13,7 @@ import {
   openMonthlyCycle,
   reopenMonthlyCycle,
 } from "./monthly-cycle.service.js";
+import { getMonthlyFinancialSummary } from "./monthly-financial.service.js";
 
 export async function createCycleController(req, res) {
   const data = createCycleSchema.parse(req.body);
@@ -79,13 +80,17 @@ export async function readyCycleController(req, res) {
 export async function closeCycleController(req, res) {
   const { cycleId } = cycleIdSchema.parse(req.params);
 
-  const cycle = await closeMonthlyCycle({
+  const result = await closeMonthlyCycle({
     workspaceId: req.workspaceId,
     cycleId,
     actorUserId: req.user.id,
+    actorMembershipId: req.membership.id,
   });
 
-  res.json({ success: true, data: cycle });
+  res.json({
+    success: true,
+    data: result,
+  });
 }
 
 export async function reopenCycleController(req, res) {
@@ -100,4 +105,18 @@ export async function reopenCycleController(req, res) {
   });
 
   res.json({ success: true, data: cycle });
+}
+
+export async function financialSummaryController(req, res) {
+  const { cycleId } = cycleIdSchema.parse(req.params);
+
+  const summary = await getMonthlyFinancialSummary({
+    workspaceId: req.workspaceId,
+    cycleId,
+  });
+
+  res.json({
+    success: true,
+    data: summary,
+  });
 }

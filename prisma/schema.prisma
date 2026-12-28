@@ -195,21 +195,23 @@ model Workspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  memberships        Membership[]
-  invitations        Invitation[]
-  managerAssignments ManagerAssignment[]
-  monthlyCycles      MonthlyCycle[]
-  marketEntries      MarketEntry[]
-  expenses           Expense[]
-  riceSales          RiceSale[]
-  groupFundEntries   GroupFundTransaction[]
-  settlements        ResidentSettlement[]
-  attachments        Attachment[]
-  auditLogs          AuditLog[]
-  notifications      Notification[]
-  mealPlans          MealPlan[]
-  moneyTransactions  MoneyTransaction[]
-  riceTransactions   RiceTransaction[]
+  memberships            Membership[]
+  invitations            Invitation[]
+  managerAssignments     ManagerAssignment[]
+  monthlyCycles          MonthlyCycle[]
+  marketEntries          MarketEntry[]
+  expenses               Expense[]
+  riceSales              RiceSale[]
+  groupFundEntries       GroupFundTransaction[]
+  settlements            ResidentSettlement[]
+  attachments            Attachment[]
+  auditLogs              AuditLog[]
+  notifications          Notification[]
+  mealPlans              MealPlan[]
+  moneyTransactions      MoneyTransaction[]
+  riceTransactions       RiceTransaction[]
+  marketEntryCorrections MarketEntryCorrection[]
+  expenseCorrections     ExpenseCorrection[]
 
   @@index([createdById])
   @@index([status])
@@ -236,20 +238,21 @@ model Membership {
   workspace Workspace @relation(fields: [workspaceId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
 
-  roles                 MembershipRole[]
-  managerAssignments    ManagerAssignment[]
-  mealPlans             MealPlan[]
-  moneyTransactions     MoneyTransaction[]
-  riceTransactions      RiceTransaction[]
-  expensesCreated       Expense[]                @relation("ExpenseCreator")
-  expenseAllocations    ExpenseAllocation[]
-  riceSalesCreated      RiceSale[]               @relation("RiceSaleCreator")
-  groupFundEntries      GroupFundTransaction[]   @relation("GroupFundActor")
-  settlements           ResidentSettlement[]
-  monthlyStatements     MonthlyAccountSnapshot[]
-  auditLogs             AuditLog[]               @relation("AuditMembership")
-  notifications         Notification[]
-  invitationRedemptions InvitationRedemption[]
+  roles                        MembershipRole[]
+  managerAssignments           ManagerAssignment[]
+  mealPlans                    MealPlan[]
+  moneyTransactions            MoneyTransaction[]
+  riceTransactions             RiceTransaction[]
+  expensesCreated              Expense[]                     @relation("ExpenseCreator")
+  expenseAllocations           ExpenseAllocation[]
+  riceSalesCreated             RiceSale[]                    @relation("RiceSaleCreator")
+  groupFundEntries             GroupFundTransaction[]        @relation("GroupFundActor")
+  settlements                  ResidentSettlement[]
+  monthlyStatements            MonthlyAccountSnapshot[]
+  auditLogs                    AuditLog[]                    @relation("AuditMembership")
+  notifications                Notification[]
+  invitationRedemptions        InvitationRedemption[]
+  expenseCorrectionAllocations ExpenseCorrectionAllocation[]
 
   @@unique([workspaceId, userId])
   @@index([workspaceId, status])
@@ -375,16 +378,18 @@ model MonthlyCycle {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id])
 
-  mealPlans         MealPlan[]
-  marketEntries     MarketEntry[]
-  moneyTransactions MoneyTransaction[]
-  riceTransactions  RiceTransaction[]
-  expenses          Expense[]
-  riceSales         RiceSale[]
-  groupFundEntries  GroupFundTransaction[]
-  settlements       ResidentSettlement[]
-  accountSnapshots  MonthlyAccountSnapshot[]
-  events            MonthlyCycleEvent[]
+  mealPlans              MealPlan[]
+  marketEntries          MarketEntry[]
+  moneyTransactions      MoneyTransaction[]
+  riceTransactions       RiceTransaction[]
+  expenses               Expense[]
+  riceSales              RiceSale[]
+  groupFundEntries       GroupFundTransaction[]
+  settlements            ResidentSettlement[]
+  accountSnapshots       MonthlyAccountSnapshot[]
+  events                 MonthlyCycleEvent[]
+  marketEntryCorrections MarketEntryCorrection[]
+  expenseCorrections     ExpenseCorrection[]
 
   @@unique([workspaceId, year, month])
   @@index([workspaceId, status])
@@ -468,6 +473,8 @@ model MarketEntry {
 
   workspace Workspace    @relation(fields: [workspaceId], references: [id])
   cycle     MonthlyCycle @relation(fields: [cycleId], references: [id])
+
+  corrections MarketEntryCorrection[]
 
   @@index([workspaceId, purchaseDate])
   @@index([cycleId])
@@ -583,6 +590,7 @@ model Expense {
   createdBy Membership   @relation("ExpenseCreator", fields: [createdById], references: [id])
 
   allocations ExpenseAllocation[]
+  corrections ExpenseCorrection[]
 
   @@index([workspaceId, cycleId, category])
 }
@@ -809,4 +817,96 @@ model Notification {
   membership Membership @relation(fields: [membershipId], references: [id])
 
   @@index([membershipId, isRead, createdAt])
+}
+
+// ==========================================
+// HISTORICAL MARKET ENTRY CORRECTIONS
+// ==========================================
+
+model MarketEntryCorrection {
+  id            String @id @default(uuid()) @db.Uuid
+  workspaceId   String @db.Uuid
+  cycleId       String @db.Uuid
+  marketEntryId String @db.Uuid
+
+  revision Int
+
+  // Complete corrected snapshot
+  title         String
+  description   String?
+  amount        Decimal  @db.Decimal(14, 2)
+  purchaseDate  DateTime
+  receiptFileId String?
+
+  reason      String
+  actorUserId String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id])
+  cycle       MonthlyCycle @relation(fields: [cycleId], references: [id])
+  marketEntry MarketEntry  @relation(fields: [marketEntryId], references: [id], onDelete: Restrict)
+
+  @@unique([marketEntryId, revision])
+  @@index([workspaceId, cycleId])
+  @@index([marketEntryId, createdAt])
+}
+
+// ==========================================
+// HISTORICAL EXPENSE CORRECTIONS
+// ==========================================
+
+model ExpenseCorrection {
+  id          String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  cycleId     String @db.Uuid
+  expenseId   String @db.Uuid
+
+  revision Int
+
+  // Complete corrected expense snapshot
+  category    ExpenseCategory
+  title       String
+  description String?
+  totalAmount Decimal         @db.Decimal(14, 2)
+  expenseDate DateTime
+
+  receiptFileId String?
+
+  reason      String
+  actorUserId String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id])
+  cycle     MonthlyCycle @relation(fields: [cycleId], references: [id])
+  expense   Expense      @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+
+  allocations ExpenseCorrectionAllocation[]
+
+  @@unique([expenseId, revision])
+  @@index([workspaceId, cycleId])
+  @@index([expenseId, createdAt])
+}
+
+// ==========================================
+// CORRECTED EXPENSE ALLOCATIONS
+// ==========================================
+
+model ExpenseCorrectionAllocation {
+  id                  String @id @default(uuid()) @db.Uuid
+  expenseCorrectionId String @db.Uuid
+  membershipId        String @db.Uuid
+
+  amount Decimal @db.Decimal(14, 2)
+
+  // Eligibility information at correction time
+  eligibilitySnapshot Json
+
+  createdAt DateTime @default(now())
+
+  correction ExpenseCorrection @relation(fields: [expenseCorrectionId], references: [id], onDelete: Restrict)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseCorrectionId, membershipId])
+  @@index([membershipId])
 }

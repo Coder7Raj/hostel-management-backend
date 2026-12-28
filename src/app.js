@@ -16,6 +16,7 @@ import managerAssignmentRoutes from "./modules/manager-assignments/manager-assig
 import mealPlanRoutes from "./modules/meal-plans/meal-plan.routes.js";
 import membershipRoutes from "./modules/memberships/membership.routes.js";
 import monthlyCycleRoutes from "./modules/monthly-cycles/monthly-cycle.routes.js";
+import riceRoutes from "./modules/rice/rice.routes.js";
 import userRoutes from "./modules/users/user.routes.js";
 import workspaceRoutes from "./modules/workspaces/workspace.routes.js";
 
@@ -63,6 +64,7 @@ app.use("/api/workspaces/:workspaceId/monthly-cycles", monthlyCycleRoutes);
 app.use("/api/workspaces/:workspaceId/meal-plans", mealPlanRoutes);
 app.use("/api/workspaces/:workspaceId/finance", financeRoutes);
 app.use("/api/workspaces/:workspaceId/expenses", expenseRoutes);
+app.use("/api/workspaces/:workspaceId/rice", riceRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

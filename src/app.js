@@ -5,6 +5,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import analyticsRoutes from "./modules/analytics/analytics.routes.js";
 import auditLogRoutes from "./modules/audit-logs/audit-log.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import expenseRoutes from "./modules/expenses/expense.routes.js";
@@ -71,9 +72,9 @@ app.use("/api/workspaces/:workspaceId/expenses", expenseRoutes);
 app.use("/api/workspaces/:workspaceId/rice", riceRoutes);
 app.use("/api/workspaces/:workspaceId/settlements", settlementRoutes);
 app.use("/api/workspaces/:workspaceId/reports", reportsRoutes);
-app.use("/api/workspaces/:workspaceId/reports", reportsRoutes);
 app.use("/api/workspaces/:workspaceId/reports", reportExportRoutes);
 app.use("/api/workspaces/:workspaceId/audit-logs", auditLogRoutes);
+app.use("/api/workspaces/:workspaceId/analytics", analyticsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

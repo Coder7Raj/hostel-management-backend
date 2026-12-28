@@ -234,7 +234,12 @@ async function buildFinancialPreview(tx, workspaceId, cycleId) {
           workspaceId,
           cycleId,
         },
-        select: { amount: true },
+        include: {
+          corrections: {
+            orderBy: { revision: "desc" },
+            take: 1,
+          },
+        },
       }),
 
       tx.expense.findMany({
@@ -244,6 +249,13 @@ async function buildFinancialPreview(tx, workspaceId, cycleId) {
         },
         include: {
           allocations: true,
+          corrections: {
+            orderBy: { revision: "desc" },
+            take: 1,
+            include: {
+              allocations: true,
+            },
+          },
         },
       }),
 
@@ -265,6 +277,29 @@ async function buildFinancialPreview(tx, workspaceId, cycleId) {
         where: { cycleId },
       }),
     ]);
+
+  const effectiveMarketEntries = marketEntries.map((entry) => {
+    const latest = entry.corrections[0];
+
+    return latest ? { ...entry, amount: latest.amount } : entry;
+  });
+
+  const effectiveExpenses = expenses.map((expense) => {
+    const latest = expense.corrections[0];
+
+    return latest
+      ? {
+          ...expense,
+          category: latest.category,
+          title: latest.title,
+          description: latest.description,
+          totalAmount: latest.totalAmount,
+          expenseDate: latest.expenseDate,
+          receiptFileId: latest.receiptFileId,
+          allocations: latest.allocations,
+        }
+      : expense;
+  });
 
   const blockers = [];
   const warnings = [];
@@ -344,11 +379,10 @@ async function buildFinancialPreview(tx, workspaceId, cycleId) {
   // Market expense and meal rate
   // --------------------------------------------------
 
-  const totalMarketPaisa = marketEntries.reduce(
+  const totalMarketPaisa = effectiveMarketEntries.reduce(
     (sum, entry) => sum + toPaisa(entry.amount),
     0n,
   );
-
   const totalFde = [...eligibleFde.values()].reduce(
     (sum, value) => sum + value,
     0n,
@@ -368,7 +402,7 @@ async function buildFinancialPreview(tx, workspaceId, cycleId) {
   // Validate extra expense allocations
   // --------------------------------------------------
 
-  for (const expense of expenses) {
+  for (const expense of effectiveExpenses) {
     const allocated = expense.allocations.reduce(
       (sum, item) => sum + toPaisa(item.amount),
       0n,
@@ -541,7 +575,7 @@ async function buildFinancialPreview(tx, workspaceId, cycleId) {
         ),
       ),
 
-      expenseCount: expenses.length,
+      expenseCount: effectiveExpenses.length,
       moneyTransactionCount: currentMoney.length,
       riceTransactionCount: currentRice.length,
     },

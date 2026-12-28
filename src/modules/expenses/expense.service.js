@@ -579,8 +579,53 @@ export async function getExpenses({ workspaceId, cycleId }) {
           },
         },
       },
+      corrections: {
+        orderBy: {
+          revision: "desc",
+        },
+        take: 1,
+        include: {
+          allocations: {
+            include: {
+              membership: {
+                include: {
+                  user: {
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
     orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
+  });
+
+  const effectiveExpenses = expenses.map((expense) => {
+    const latest = expense.corrections?.[0];
+
+    if (!latest) {
+      return expense;
+    }
+
+    return {
+      ...expense,
+      category: latest.category,
+      title: latest.title,
+      description: latest.description,
+      totalAmount: latest.totalAmount,
+      expenseDate: latest.expenseDate,
+      receiptFileId: latest.receiptFileId,
+      allocations: latest.allocations,
+      correctionRevision: latest.revision,
+      correctionReason: latest.reason,
+      correctedAt: latest.createdAt,
+    };
   });
 
   const categoryTotals = {
@@ -592,7 +637,7 @@ export async function getExpenses({ workspaceId, cycleId }) {
 
   let grandTotal = 0n;
 
-  for (const expense of expenses) {
+  for (const expense of effectiveExpenses) {
     const amount = toPaisa(expense.totalAmount.toString());
 
     categoryTotals[expense.category] += amount;
@@ -607,7 +652,7 @@ export async function getExpenses({ workspaceId, cycleId }) {
       status: cycle.status,
     },
     summary: {
-      expenseCount: expenses.length,
+      expenseCount: effectiveExpenses.length,
       totalExpenses: fromPaisa(grandTotal),
       categoryTotals: Object.fromEntries(
         Object.entries(categoryTotals).map(([category, amount]) => [
@@ -616,6 +661,6 @@ export async function getExpenses({ workspaceId, cycleId }) {
         ]),
       ),
     },
-    expenses: expenses.map(serializeExpense),
+    expenses: effectiveExpenses.map(serializeExpense),
   };
 }

@@ -54,8 +54,8 @@ export const adjustmentSchema = z.object({
   reason: z.string().trim().min(5).max(500),
 });
 
-export const riceStatusSchema = z.object({
-  status: z.enum(["SUFFICIENT", "LOW", "OWED"]),
-  transactionDate: dateSchema,
-  description: z.string().trim().max(500).optional(),
-});
+// export const riceStatusSchema = z.object({
+//   status: z.enum(["SUFFICIENT", "LOW", "OWED"]),
+//   transactionDate: dateSchema,
+//   description: z.string().trim().max(500).optional(),
+// });

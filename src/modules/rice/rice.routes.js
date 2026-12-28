@@ -11,7 +11,6 @@ import {
   createRiceConsumptionController,
   createRiceDepositController,
   getRiceOverviewController,
-  updateResidentRiceStatusController,
 } from "./rice.controller.js";
 
 const router = Router({ mergeParams: true });
@@ -47,12 +46,12 @@ router.post(
   createRiceAdjustmentController,
 );
 
-router.post(
-  "/:cycleId/residents/:membershipId/status",
-  requireRole("RICE_MANAGER"),
-  requireManagerAssignment("RICE_MANAGER"),
-  requireOpenCycle,
-  updateResidentRiceStatusController,
-);
+// router.post(
+//   "/:cycleId/residents/:membershipId/status",
+//   requireRole("RICE_MANAGER"),
+//   requireManagerAssignment("RICE_MANAGER"),
+//   requireOpenCycle,
+//   updateResidentRiceStatusController,
+// );
 
 export default router;

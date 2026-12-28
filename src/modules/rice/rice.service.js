@@ -137,24 +137,24 @@ async function calculateBalance(tx, workspaceId, cycleId, membershipId) {
   return total;
 }
 
-async function getLatestRiceStatus(tx, workspaceId, cycleId, membershipId) {
-  const latest = await tx.riceTransaction.findFirst({
-    where: {
-      workspaceId,
-      cycleId,
-      membershipId,
-      riceStatus: { not: null },
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-    select: {
-      riceStatus: true,
-    },
-  });
+// async function getLatestRiceStatus(tx, workspaceId, cycleId, membershipId) {
+//   const latest = await tx.riceTransaction.findFirst({
+//     where: {
+//       workspaceId,
+//       cycleId,
+//       membershipId,
+//       riceStatus: { not: null },
+//     },
+//     orderBy: {
+//       createdAt: "desc",
+//     },
+//     select: {
+//       riceStatus: true,
+//     },
+//   });
 
-  return latest?.riceStatus ?? null;
-}
+//   return latest?.riceStatus ?? null;
+// }
 
 export async function createRiceDeposit({
   workspaceId,
@@ -504,6 +504,19 @@ export async function getRiceOverview({ workspaceId, cycleId }) {
   return prisma.$transaction(async (tx) => {
     const cycle = await getCycle(tx, workspaceId, cycleId);
 
+    const workspace = await tx.workspace.findUnique({
+      where: { id: workspaceId },
+      select: {
+        riceLowThresholdBowls: true,
+      },
+    });
+
+    if (!workspace) {
+      throw new HttpError(404, "Workspace not found.");
+    }
+
+    const threshold = toHundredths(workspace.riceLowThresholdBowls.toString());
+
     const memberships = await tx.membership.findMany({
       where: {
         workspaceId,
@@ -533,20 +546,25 @@ export async function getRiceOverview({ workspaceId, cycleId }) {
         membership.id,
       );
 
-      const storedStatus = await getLatestRiceStatus(
-        tx,
-        workspaceId,
-        cycleId,
-        membership.id,
-      );
+      let riceStatus;
+
+      if (balance < 0n) {
+        riceStatus = "OWED";
+      } else if (balance <= threshold) {
+        riceStatus = "LOW";
+      } else {
+        riceStatus = "SUFFICIENT";
+      }
+
+      const balanceBowls = fromHundredths(balance);
 
       residents.push({
         membershipId: membership.id,
         user: membership.user,
         membershipStatus: membership.status,
-        balanceBowls: fromHundredths(balance),
-        balanceKg: (Number(fromHundredths(balance)) / 4).toFixed(3),
-        riceStatus: balance < 0n ? "OWED" : storedStatus,
+        balanceBowls,
+        balanceKg: (Number(balanceBowls) / 4).toFixed(3),
+        riceStatus,
       });
     }
 
@@ -599,6 +617,11 @@ export async function getRiceOverview({ workspaceId, cycleId }) {
         month: cycle.month,
         status: cycle.status,
       },
+
+      settings: {
+        riceLowThresholdBowls: workspace.riceLowThresholdBowls.toString(),
+      },
+
       summary: {
         totalDepositedBowls: fromHundredths(totalDeposited),
         totalConsumedBowls: fromHundredths(-totalConsumed),
@@ -609,7 +632,9 @@ export async function getRiceOverview({ workspaceId, cycleId }) {
           ),
         ),
       },
+
       residents,
+
       transactions: transactions.map((item) => ({
         ...serializeRiceTransaction(item),
         resident: item.membership.user,

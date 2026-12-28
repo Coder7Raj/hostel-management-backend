@@ -6,7 +6,6 @@ import {
   consumptionSchema,
   cycleParamSchema,
   depositSchema,
-  riceStatusSchema,
 } from "./rice.validation.js";
 
 import {
@@ -14,7 +13,6 @@ import {
   createRiceConsumption,
   createRiceDeposit,
   getRiceOverview,
-  updateResidentRiceStatus,
 } from "./rice.service.js";
 
 function validate(schema, data) {
@@ -104,24 +102,24 @@ export const createRiceAdjustmentController = asyncHandler(async (req, res) => {
   });
 });
 
-export const updateResidentRiceStatusController = asyncHandler(
-  async (req, res) => {
-    const params = validate(cycleParamSchema, req.params);
-    const input = validate(riceStatusSchema, req.body);
+// export const updateResidentRiceStatusController = asyncHandler(
+//   async (req, res) => {
+//     const params = validate(cycleParamSchema, req.params);
+//     const input = validate(riceStatusSchema, req.body);
 
-    const result = await updateResidentRiceStatus({
-      workspaceId: req.workspaceId,
-      cycleId: params.cycleId,
-      membershipId: req.params.membershipId,
-      actorUserId: req.user.id,
-      actorMembershipId: req.membership.id,
-      input,
-    });
+//     const result = await updateResidentRiceStatus({
+//       workspaceId: req.workspaceId,
+//       cycleId: params.cycleId,
+//       membershipId: req.params.membershipId,
+//       actorUserId: req.user.id,
+//       actorMembershipId: req.membership.id,
+//       input,
+//     });
 
-    res.status(201).json({
-      success: true,
-      message: "Resident rice status updated.",
-      data: result,
-    });
-  },
-);
+//     res.status(201).json({
+//       success: true,
+//       message: "Resident rice status updated.",
+//       data: result,
+//     });
+//   },
+// );

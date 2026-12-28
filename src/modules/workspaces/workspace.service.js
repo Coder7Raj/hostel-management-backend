@@ -1,11 +1,12 @@
 import { prisma } from "../../database/prisma.js";
+import { HttpError } from "../../utils/http-error.js";
 import { createSlug } from "../../utils/slug.js";
 
 export async function createWorkspace(userId, data) {
   const slug = createSlug(data.name);
 
   const workspace = await prisma.$transaction(async (tx) => {
-    const createdWorkspace = await tx.workspace.create({
+    return tx.workspace.create({
       data: {
         name: data.name,
         description: data.description || null,
@@ -33,8 +34,6 @@ export async function createWorkspace(userId, data) {
         },
       },
     });
-
-    return createdWorkspace;
   });
 
   const membership = workspace.memberships[0];
@@ -46,6 +45,7 @@ export async function createWorkspace(userId, data) {
     description: workspace.description,
     timezone: workspace.timezone,
     currency: workspace.currency,
+    riceLowThresholdBowls: workspace.riceLowThresholdBowls.toString(),
     status: workspace.status,
     createdAt: workspace.createdAt,
     membership: {
@@ -83,6 +83,8 @@ export async function getUserWorkspaces(userId) {
       description: membership.workspace.description,
       timezone: membership.workspace.timezone,
       currency: membership.workspace.currency,
+      riceLowThresholdBowls:
+        membership.workspace.riceLowThresholdBowls.toString(),
       status: membership.workspace.status,
     },
     roles: membership.roles.map((role) => role.role),
@@ -99,16 +101,74 @@ export async function getWorkspaceDetails(workspaceId) {
       description: true,
       timezone: true,
       currency: true,
+      riceLowThresholdBowls: true,
       status: true,
       createdAt: true,
     },
   });
 
   if (!workspace) {
-    const error = new Error("Workspace not found.");
-    error.status = 404;
-    throw error;
+    throw new HttpError(404, "Workspace not found.");
   }
 
-  return workspace;
+  return {
+    ...workspace,
+    riceLowThresholdBowls: workspace.riceLowThresholdBowls.toString(),
+  };
+}
+
+export async function updateWorkspaceRiceSettings({
+  workspaceId,
+  membershipId,
+  actorUserId,
+  riceLowThresholdBowls,
+}) {
+  return prisma.$transaction(async (tx) => {
+    const workspace = await tx.workspace.findUnique({
+      where: { id: workspaceId },
+      select: {
+        id: true,
+        riceLowThresholdBowls: true,
+      },
+    });
+
+    if (!workspace) {
+      throw new HttpError(404, "Workspace not found.");
+    }
+
+    const oldThreshold = workspace.riceLowThresholdBowls.toString();
+
+    const updated = await tx.workspace.update({
+      where: { id: workspaceId },
+      data: {
+        riceLowThresholdBowls,
+      },
+      select: {
+        id: true,
+        riceLowThresholdBowls: true,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        workspaceId,
+        membershipId,
+        actorUserId,
+        action: "UPDATE",
+        entityType: "WORKSPACE_SETTINGS",
+        entityId: workspaceId,
+        oldValues: {
+          riceLowThresholdBowls: oldThreshold,
+        },
+        newValues: {
+          riceLowThresholdBowls: updated.riceLowThresholdBowls.toString(),
+        },
+      },
+    });
+
+    return {
+      workspaceId: updated.id,
+      riceLowThresholdBowls: updated.riceLowThresholdBowls.toString(),
+    };
+  });
 }

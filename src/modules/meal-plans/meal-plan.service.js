@@ -554,3 +554,132 @@ export async function lockDailyMealPlans({
     };
   });
 }
+
+export async function correctHistoricalMealPlans({
+  workspaceId,
+  cycleId,
+  dateString,
+  plans,
+  actorUserId,
+  actorMembershipId,
+  correctionReason,
+}) {
+  const mealDate = parseDhakaDate(dateString);
+  const reason = correctionReason?.trim();
+
+  if (!reason || reason.length < 5) {
+    throw new HttpError(
+      400,
+      "Historical corrections require a reason of at least 5 characters.",
+    );
+  }
+
+  if (!plans?.length) {
+    throw new HttpError(400, "At least one meal plan correction is required.");
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const cycle = await getCycle(tx, workspaceId, cycleId);
+
+      if (cycle.status !== "REOPENED") {
+        throw new HttpError(
+          409,
+          "Historical corrections require a REOPENED monthly cycle.",
+        );
+      }
+
+      assertDateInsideCycle(mealDate, cycle);
+
+      const eligibleMemberships = await getEligibleMemberships(
+        tx,
+        workspaceId,
+        mealDate,
+      );
+
+      const eligibleIds = new Set(
+        eligibleMemberships.map((membership) => membership.id),
+      );
+
+      const results = [];
+
+      for (const item of plans) {
+        if (!eligibleIds.has(item.membershipId)) {
+          throw new HttpError(
+            400,
+            `Membership ${item.membershipId} was not eligible on this date.`,
+          );
+        }
+
+        const existing = await tx.mealPlan.findFirst({
+          where: {
+            workspaceId,
+            cycleId,
+            membershipId: item.membershipId,
+            mealDate,
+          },
+        });
+
+        if (!existing) {
+          throw new HttpError(
+            404,
+            `Original meal plan not found for membership ${item.membershipId}.`,
+          );
+        }
+
+        if (!["PUBLISHED", "LOCKED"].includes(existing.status)) {
+          throw new HttpError(
+            409,
+            "Only PUBLISHED or LOCKED meal plans can receive historical corrections.",
+          );
+        }
+
+        const values = getPlanValues(item.category);
+        const oldValues = getSnapshot(existing);
+
+        const updated = await tx.mealPlan.update({
+          where: { id: existing.id },
+          data: {
+            category: item.category,
+            breakfast: values.breakfast,
+            lunch: values.lunch,
+            dinner: values.dinner,
+            fde: values.fde,
+            correctionReason: reason,
+            correctedAt: new Date(),
+            correctedById: actorUserId,
+          },
+          include: mealInclude,
+        });
+
+        await createAudit(tx, {
+          workspaceId,
+          membershipId: item.membershipId,
+          actorUserId,
+          action: "ADJUST",
+          entityId: existing.id,
+          oldValues,
+          newValues: {
+            ...getSnapshot(updated),
+            historicalCorrection: true,
+            riceLedgerAutomaticallyChanged: false,
+          },
+          reason,
+        });
+
+        results.push(serializeMealPlan(updated));
+      }
+
+      return {
+        date: dateString,
+        cycleStatus: cycle.status,
+        correctedCount: results.length,
+        reason,
+        plans: results,
+      };
+    },
+    {
+      isolationLevel: "Serializable",
+    },
+  );
+}

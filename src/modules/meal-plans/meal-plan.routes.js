@@ -6,7 +6,9 @@ import { requireOpenCycle } from "../../middleware/require-open-cycle.js";
 import { requireRole } from "../../middleware/require-role.js";
 import { requireWorkspace } from "../../middleware/require-workspace.js";
 
+import { requireCycleManagerAccess } from "../../middleware/require-cycle-manager-access.js";
 import {
+  correctHistoricalMealPlansController,
   getDailyMealPlansController,
   lockDailyMealPlansController,
   publishDailyMealPlansController,
@@ -52,6 +54,14 @@ router.post(
   "/:cycleId/:date/lock",
   requireRole("MAIN_ADMIN"),
   lockDailyMealPlansController,
+);
+
+// Historical corrections: original assigned Meal Manager only.
+router.patch(
+  "/:cycleId/:date/historical-corrections",
+  requireRole("MEAL_MANAGER"),
+  requireCycleManagerAccess("MEAL_MANAGER"),
+  correctHistoricalMealPlansController,
 );
 
 export default router;

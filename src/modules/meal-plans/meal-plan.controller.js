@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/async-handler.js";
 import { bulkMealPlanSchema, dateParamSchema } from "./meal-plan.validation.js";
 
 import {
+  correctHistoricalMealPlans,
   getDailyMealPlans,
   lockDailyMealPlans,
   publishDailyMealPlans,
@@ -97,3 +98,25 @@ export const lockDailyMealPlansController = asyncHandler(async (req, res) => {
     data: result,
   });
 });
+
+export const correctHistoricalMealPlansController = asyncHandler(
+  async (req, res) => {
+    const { date } = dateParamSchema.parse(req.params);
+    const body = bulkMealPlanSchema.parse(req.body);
+
+    const result = await correctHistoricalMealPlans({
+      workspaceId: req.workspaceId,
+      cycleId: req.params.cycleId,
+      dateString: date,
+      plans: body.plans,
+      correctionReason: body.correctionReason,
+      actorUserId: req.user.id,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Historical meal plans corrected successfully.",
+      data: result,
+    });
+  },
+);

@@ -485,10 +485,12 @@ model MarketEntry {
 // ==========================================
 
 model MoneyTransaction {
-  id           String @id @default(uuid()) @db.Uuid
-  workspaceId  String @db.Uuid
-  cycleId      String @db.Uuid
-  membershipId String @db.Uuid
+  id                            String  @id @default(uuid()) @db.Uuid
+  workspaceId                   String  @db.Uuid
+  cycleId                       String  @db.Uuid
+  membershipId                  String  @db.Uuid
+  expenseAllocationId           String? @db.Uuid
+  expenseCorrectionAllocationId String? @db.Uuid
 
   type MoneyTransactionType
 
@@ -511,8 +513,10 @@ model MoneyTransaction {
   cycle      MonthlyCycle @relation(fields: [cycleId], references: [id])
   membership Membership   @relation(fields: [membershipId], references: [id])
 
-  originalTransaction MoneyTransaction?  @relation("MoneyCorrections", fields: [originalTransactionId], references: [id])
-  adjustments         MoneyTransaction[] @relation("MoneyCorrections")
+  originalTransaction         MoneyTransaction?            @relation("MoneyCorrections", fields: [originalTransactionId], references: [id])
+  adjustments                 MoneyTransaction[]           @relation("MoneyCorrections")
+  expenseAllocation           ExpenseAllocation?           @relation("OriginalExpenseAllocationLedger", fields: [expenseAllocationId], references: [id], onDelete: Restrict)
+  expenseCorrectionAllocation ExpenseCorrectionAllocation? @relation("CorrectedExpenseAllocationLedger", fields: [expenseCorrectionAllocationId], references: [id], onDelete: Restrict)
 
   @@index([workspaceId, membershipId, transactionDate])
   @@index([cycleId, membershipId])
@@ -607,8 +611,9 @@ model ExpenseAllocation {
 
   createdAt DateTime @default(now())
 
-  expense    Expense    @relation(fields: [expenseId], references: [id])
-  membership Membership @relation(fields: [membershipId], references: [id])
+  expense            Expense            @relation(fields: [expenseId], references: [id])
+  membership         Membership         @relation(fields: [membershipId], references: [id])
+  ledgerTransactions MoneyTransaction[] @relation("OriginalExpenseAllocationLedger")
 
   @@unique([expenseId, membershipId])
   @@index([membershipId])
@@ -903,9 +908,9 @@ model ExpenseCorrectionAllocation {
 
   createdAt DateTime @default(now())
 
-  correction ExpenseCorrection @relation(fields: [expenseCorrectionId], references: [id], onDelete: Restrict)
-
-  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  correction         ExpenseCorrection  @relation(fields: [expenseCorrectionId], references: [id], onDelete: Restrict)
+  membership         Membership         @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  ledgerTransactions MoneyTransaction[] @relation("CorrectedExpenseAllocationLedger")
 
   @@unique([expenseCorrectionId, membershipId])
   @@index([membershipId])

@@ -5,7 +5,9 @@ import { requireOpenCycle } from "../../middleware/require-open-cycle.js";
 import { requireRole } from "../../middleware/require-role.js";
 import { requireWorkspace } from "../../middleware/require-workspace.js";
 
+import { requireCycleManagerAccess } from "../../middleware/require-cycle-manager-access.js";
 import {
+  correctHistoricalMarketEntryController,
   createMarketEntryController,
   createMoneyAdjustmentController,
   createMoneyTransactionController,
@@ -54,6 +56,13 @@ router.patch(
   requireManagerAssignment("MEAL_MANAGER"),
   requireOpenCycle,
   updateMarketEntryController,
+);
+
+router.patch(
+  "/:cycleId/market-entries/:entryId/historical-corrections",
+  requireRole("MEAL_MANAGER"),
+  requireCycleManagerAccess("MEAL_MANAGER"),
+  correctHistoricalMarketEntryController,
 );
 
 export default router;

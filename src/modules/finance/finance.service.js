@@ -139,10 +139,41 @@ export async function getMarketEntries({ workspaceId, cycleId }) {
       workspaceId,
       cycleId,
     },
-    orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }],
+    include: {
+      corrections: {
+        orderBy: { revision: "desc" },
+        take: 1,
+      },
+    },
   });
 
-  const total = entries.reduce(
+  const effectiveEntries = entries.map((entry) => {
+    const latest = entry.corrections[0];
+
+    if (!latest) {
+      return entry;
+    }
+
+    return {
+      ...entry,
+      title: latest.title,
+      description: latest.description,
+      amount: latest.amount,
+      purchaseDate: latest.purchaseDate,
+      receiptFileId: latest.receiptFileId,
+      correctionRevision: latest.revision,
+      correctionReason: latest.reason,
+      correctedAt: latest.createdAt,
+    };
+  });
+
+  effectiveEntries.sort(
+    (a, b) =>
+      b.purchaseDate.getTime() - a.purchaseDate.getTime() ||
+      b.createdAt.getTime() - a.createdAt.getTime(),
+  );
+
+  const total = effectiveEntries.reduce(
     (sum, entry) => sum + toPaisa(entry.amount.toString()),
     0n,
   );
@@ -155,8 +186,8 @@ export async function getMarketEntries({ workspaceId, cycleId }) {
       status: cycle.status,
     },
     totalMarketExpense: fromPaisa(total),
-    count: entries.length,
-    entries: entries.map(serializeMarketEntry),
+    count: effectiveEntries.length,
+    entries: effectiveEntries.map(serializeMarketEntry),
   };
 }
 
@@ -467,6 +498,151 @@ export async function updateMarketEntry({
       });
 
       return serializeMarketEntry(updated);
+    },
+    {
+      isolationLevel: "Serializable",
+    },
+  );
+}
+
+// --------------------------------------------------
+// HISTORICAL MARKET ENTRY CORRECTIONS
+// --------------------------------------------------
+
+export async function correctHistoricalMarketEntry({
+  workspaceId,
+  cycleId,
+  entryId,
+  actorUserId,
+  actorMembershipId,
+  data,
+}) {
+  const purchaseDate =
+    data.purchaseDate !== undefined
+      ? parseFinanceDate(data.purchaseDate)
+      : undefined;
+
+  return prisma.$transaction(
+    async (tx) => {
+      const cycle = await getCycle(tx, workspaceId, cycleId);
+
+      if (cycle.status !== "REOPENED") {
+        throw new HttpError(
+          409,
+          "Historical corrections are only allowed in a reopened cycle.",
+        );
+      }
+
+      const existing = await tx.marketEntry.findFirst({
+        where: {
+          id: entryId,
+          workspaceId,
+          cycleId,
+        },
+        include: {
+          corrections: {
+            orderBy: { revision: "desc" },
+            take: 1,
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new HttpError(404, "Market entry not found.");
+      }
+
+      const latestCorrection = existing.corrections[0] ?? null;
+
+      const current = latestCorrection
+        ? {
+            title: latestCorrection.title,
+            description: latestCorrection.description,
+            amount: latestCorrection.amount,
+            purchaseDate: latestCorrection.purchaseDate,
+            receiptFileId: latestCorrection.receiptFileId,
+          }
+        : {
+            title: existing.title,
+            description: existing.description,
+            amount: existing.amount,
+            purchaseDate: existing.purchaseDate,
+            receiptFileId: existing.receiptFileId,
+          };
+
+      const next = {
+        title: data.title ?? current.title,
+        description:
+          data.description !== undefined
+            ? data.description
+            : current.description,
+        amount: data.amount ?? current.amount,
+        purchaseDate: purchaseDate ?? current.purchaseDate,
+        receiptFileId:
+          data.receiptFileId !== undefined
+            ? data.receiptFileId
+            : current.receiptFileId,
+      };
+
+      assertDateInsideCycle(next.purchaseDate, cycle);
+
+      const revision = (latestCorrection?.revision ?? 0) + 1;
+
+      const correction = await tx.marketEntryCorrection.create({
+        data: {
+          workspaceId,
+          cycleId,
+          marketEntryId: existing.id,
+          revision,
+          title: next.title,
+          description: next.description,
+          amount: next.amount,
+          purchaseDate: next.purchaseDate,
+          receiptFileId: next.receiptFileId,
+          reason: data.reason,
+          actorUserId,
+        },
+      });
+
+      await createAudit(tx, {
+        workspaceId,
+        membershipId: actorMembershipId,
+        actorUserId,
+        action: "ADJUST",
+        entityType: "MARKET_ENTRY",
+        entityId: existing.id,
+        oldValues: {
+          title: current.title,
+          description: current.description ?? null,
+          amount: current.amount.toString(),
+          purchaseDate: current.purchaseDate.toISOString(),
+          receiptFileId: current.receiptFileId ?? null,
+        },
+        newValues: {
+          title: next.title,
+          description: next.description ?? null,
+          amount: next.amount.toString(),
+          purchaseDate: next.purchaseDate.toISOString(),
+          receiptFileId: next.receiptFileId ?? null,
+          revision,
+        },
+        reason: data.reason,
+      });
+
+      return {
+        original: serializeMarketEntry(existing),
+        correction: {
+          id: correction.id,
+          revision: correction.revision,
+          title: correction.title,
+          description: correction.description,
+          amount: correction.amount.toString(),
+          purchaseDate: correction.purchaseDate,
+          receiptFileId: correction.receiptFileId,
+          reason: correction.reason,
+          actorUserId: correction.actorUserId,
+          createdAt: correction.createdAt,
+        },
+      };
     },
     {
       isolationLevel: "Serializable",

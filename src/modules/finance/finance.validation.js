@@ -74,3 +74,17 @@ export const updateMarketEntrySchema = z
     (data) => Object.keys(data).length > 0,
     "Provide at least one field to update.",
   );
+
+export const historicalMarketEntryCorrectionSchema = z
+  .object({
+    title: z.string().trim().min(2).max(120).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    amount: amountSchema.optional(),
+    purchaseDate: dateSchema.optional(),
+    receiptFileId: z.string().uuid().nullable().optional(),
+    reason: z.string().trim().min(5).max(1000),
+  })
+  .refine(
+    (data) => Object.keys(data).some((key) => key !== "reason"),
+    "Provide at least one market entry field to correct.",
+  );

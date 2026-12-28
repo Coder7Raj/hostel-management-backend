@@ -1,5 +1,6 @@
 import { asyncHandler } from "../../utils/async-handler.js";
 import {
+  correctHistoricalMarketEntry,
   createMarketEntry,
   createMoneyAdjustment,
   createMoneyTransaction,
@@ -9,6 +10,7 @@ import {
 } from "./finance.service.js";
 import {
   cycleParamSchema,
+  historicalMarketEntryCorrectionSchema,
   marketEntrySchema,
   moneyAdjustmentSchema,
   moneyTransactionSchema,
@@ -125,3 +127,27 @@ export const updateMarketEntryController = asyncHandler(async (req, res) => {
     data: entry,
   });
 });
+
+export const correctHistoricalMarketEntryController = asyncHandler(
+  async (req, res) => {
+    const { cycleId } = cycleParamSchema.parse(req.params);
+
+    const data = historicalMarketEntryCorrectionSchema.parse(req.body);
+
+    const result = await correctHistoricalMarketEntry({
+      workspaceId: req.workspaceId,
+      cycleId,
+      entryId: req.params.entryId,
+      actorUserId: req.user.id,
+      actorMembershipId: req.membership.id,
+      data,
+    });
+
+    res.status(200).json({
+      success: true,
+      message:
+        "Historical market entry corrected successfully. Original record preserved.",
+      data: result,
+    });
+  },
+);

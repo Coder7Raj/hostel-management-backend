@@ -80,6 +80,38 @@
     {
       "key": "invalidCategory",
       "value": "INVALID_CATEGORY"
+    },
+    {
+      "key": "mealManagerAccessToken",
+      "value": ""
+    },
+    {
+      "key": "unassignedMealManagerAccessToken",
+      "value": ""
+    },
+    {
+      "key": "marketEntryId",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    },
+    {
+      "key": "adjustmentId",
+      "value": ""
+    },
+    {
+      "key": "closedCycleId",
+      "value": ""
+    },
+    {
+      "key": "purchaseDate",
+      "value": "2026-12-28"
+    },
+    {
+      "key": "transactionDate",
+      "value": "2026-12-28"
     }
   ],
   "item": [
@@ -1393,6 +1425,930 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Market Entries",
+      "item": [
+        {
+          "name": "Create Market Entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Market entry created successfully', function () {",
+                  " pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  " const data = pm.response.json();",
+                  " const entry = data.entry || data.marketEntry || data;",
+                  " if (entry.id) {",
+                  " pm.collectionVariables.set('marketEntryId', entry.id);",
+                  " }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"title\": \"December vegetable market\",\n \"description\": \"Vegetables, potatoes and onions\",\n \"amount\": \"1250.50\",\n \"purchaseDate\": \"{{purchaseDate}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/market-entries"
+          }
+        },
+        {
+          "name": "View Market Entries",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Market entries retrieved', function () {",
+                  " pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response contains market entry data', function () {",
+                  " const data = pm.response.json();",
+                  " pm.expect(data).to.be.an('object');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/market-entries"
+          }
+        },
+        {
+          "name": "Update Market Entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Market entry updated successfully', function () {",
+                  " pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Updated amount is correct', function () {",
+                  " const data = pm.response.json();",
+                  " const entry = data.entry || data.marketEntry || data;",
+                  " if (entry.amount !== undefined) {",
+                  " pm.expect(Number(entry.amount)).to.eql(1300.50);",
+                  " }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"amount\": \"1300.50\",\n \"description\": \"Corrected market bill\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/market-entries/{{marketEntryId}}"
+          }
+        },
+        {
+          "name": "Resident Cannot Create Market Entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Resident is forbidden from creating market entries', function () {",
+                  " pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"title\": \"Unauthorized market entry\",\n \"description\": \"Permission test\",\n \"amount\": \"100.00\",\n \"purchaseDate\": \"{{purchaseDate}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/market-entries"
+          }
+        },
+        {
+          "name": "Unassigned Meal Manager Cannot Create Market Entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unassigned Meal Manager is forbidden', function () {",
+                  " pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unassignedMealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"title\": \"Unauthorized market entry\",\n \"amount\": \"100.00\",\n \"purchaseDate\": \"{{purchaseDate}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/market-entries"
+          }
+        },
+        {
+          "name": "Reject Market Entry With Negative Amount",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Negative market amount is rejected', function () {",
+                  " pm.expect([400, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"title\": \"Invalid market entry\",\n \"description\": \"Negative amount test\",\n \"amount\": \"-100.00\",\n \"purchaseDate\": \"{{purchaseDate}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/market-entries"
+          }
+        },
+        {
+          "name": "Reject Market Entry In Closed Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Writes against closed cycle are rejected', function () {",
+                  " pm.expect([400, 403, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"title\": \"Closed cycle market entry\",\n \"description\": \"Closed cycle validation\",\n \"amount\": \"100.00\",\n \"purchaseDate\": \"{{purchaseDate}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{closedCycleId}}/market-entries"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Money Transactions",
+      "item": [
+        {
+          "name": "Record Resident Deposit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Deposit created successfully', function () {",
+                  " pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  " const data = pm.response.json();",
+                  " const transaction = data.transaction || data.moneyTransaction || data;",
+                  " if (transaction.id) {",
+                  " pm.collectionVariables.set('transactionId', transaction.id);",
+                  " }",
+                  " if (transaction.signedAmount !== undefined) {",
+                  " pm.test('Deposit signed amount is positive 1000.00', function () {",
+                  " pm.expect(Number(transaction.signedAmount)).to.eql(1000);",
+                  " });",
+                  " }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"1000.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"December deposit\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Record Resident Withdrawal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Withdrawal created successfully', function () {",
+                  " pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  " const data = pm.response.json();",
+                  " const transaction = data.transaction || data.moneyTransaction || data;",
+                  " if (transaction.id) {",
+                  " pm.collectionVariables.set('withdrawalTransactionId', transaction.id);",
+                  " }",
+                  " if (transaction.signedAmount !== undefined) {",
+                  " pm.test('Withdrawal signed amount is negative 200.00', function () {",
+                  " pm.expect(Number(transaction.signedAmount)).to.eql(-200);",
+                  " });",
+                  " }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"WITHDRAWAL\",\n \"amount\": \"200.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Cash withdrawal\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "View Money Ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Money ledger retrieved successfully', function () {",
+                  " pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Ledger response is valid JSON', function () {",
+                  " pm.expect(pm.response.json()).to.be.an('object');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Resident Can View Money Ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Resident can access money ledger', function () {",
+                  " pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Resident Cannot Record Deposit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Resident cannot create transactions', function () {",
+                  " pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"500.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Unauthorized resident deposit\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Unassigned Meal Manager Cannot Record Transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unassigned Meal Manager cannot create transactions', function () {",
+                  " pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unassignedMealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"500.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Unauthorized manager deposit\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Invalid Membership",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Invalid membership is rejected', function () {",
+                  " pm.expect([400, 404, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"00000000-0000-0000-0000-000000000000\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"500.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Invalid membership test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Inactive Membership",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Inactive membership is rejected', function () {",
+                  " pm.expect([400, 403, 404, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{inactiveMembershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"500.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Inactive membership test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Foreign Workspace Membership",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Foreign workspace membership is rejected', function () {",
+                  " pm.expect([400, 403, 404, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{foreignWorkspaceMembershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"500.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Foreign workspace membership test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Negative Deposit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Negative deposit amount is rejected', function () {",
+                  " pm.expect([400, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"-100.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Negative deposit validation\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Negative Withdrawal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Negative withdrawal amount is rejected', function () {",
+                  " pm.expect([400, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"WITHDRAWAL\",\n \"amount\": \"-100.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Negative withdrawal validation\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Transaction In Closed Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Transaction in closed cycle is rejected', function () {",
+                  " pm.expect([400, 403, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"membershipId\": \"{{membershipId}}\",\n \"type\": \"DEPOSIT\",\n \"amount\": \"500.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"description\": \"Closed cycle transaction test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{closedCycleId}}/money-transactions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transaction Adjustments",
+      "item": [
+        {
+          "name": "Adjust Withdrawal - Add 50 Taka",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Adjustment created successfully', function () {",
+                  " pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  " const data = pm.response.json();",
+                  " const adjustment = data.adjustment || data.transaction || data;",
+                  " if (adjustment.id) {",
+                  " pm.collectionVariables.set('adjustmentId', adjustment.id);",
+                  " }",
+                  " if (adjustment.signedAmount !== undefined) {",
+                  " pm.test('Adjustment amount is positive 50.00', function () {",
+                  " pm.expect(Number(adjustment.signedAmount)).to.eql(50);",
+                  " });",
+                  " }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"signedAmount\": \"50.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"reason\": \"Withdrawal was overstated by 50 taka.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions/{{withdrawalTransactionId}}/adjustments"
+          }
+        },
+        {
+          "name": "View Ledger After Adjustment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ledger retrieved after adjustment', function () {",
+                  " pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions"
+          }
+        },
+        {
+          "name": "Reject Zero Value Adjustment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Zero-value adjustment is rejected', function () {",
+                  " pm.expect([400, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"signedAmount\": \"0.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"reason\": \"Zero adjustment validation test\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions/{{withdrawalTransactionId}}/adjustments"
+          }
+        },
+        {
+          "name": "Reject Adjustment Without Reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Adjustment without reason is rejected', function () {",
+                  " pm.expect([400, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"signedAmount\": \"50.00\",\n \"transactionDate\": \"{{transactionDate}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions/{{withdrawalTransactionId}}/adjustments"
+          }
+        },
+        {
+          "name": "Reject Adjustment In Closed Cycle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Adjustment in closed cycle is rejected', function () {",
+                  " pm.expect([400, 403, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"signedAmount\": \"50.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"reason\": \"Closed cycle adjustment validation\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{closedCycleId}}/money-transactions/{{withdrawalTransactionId}}/adjustments"
+          }
+        },
+        {
+          "name": "Resident Cannot Adjust Transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Resident cannot create transaction adjustments', function () {",
+                  " pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{residentAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"signedAmount\": \"50.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"reason\": \"Unauthorized resident adjustment\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions/{{withdrawalTransactionId}}/adjustments"
+          }
+        },
+        {
+          "name": "Unassigned Meal Manager Cannot Adjust Transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unassigned Meal Manager cannot adjust transactions', function () {",
+                  " pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unassignedMealManagerAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"signedAmount\": \"50.00\",\n \"transactionDate\": \"{{transactionDate}}\",\n \"reason\": \"Unauthorized manager adjustment\"\n}"
+            },
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/finance/{{cycleId}}/money-transactions/{{withdrawalTransactionId}}/adjustments"
+          }
         }
       ]
     }

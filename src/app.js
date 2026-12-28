@@ -6,6 +6,7 @@ import morgan from "morgan";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import authRoutes from "./modules/auth/auth.routes.js";
+import expenseRoutes from "./modules/expenses/expense.routes.js";
 import financeRoutes from "./modules/finance/finance.routes.js";
 import healthRoutes from "./modules/health/health.routes.js";
 import invitationRoutes, {
@@ -61,6 +62,7 @@ app.use(
 app.use("/api/workspaces/:workspaceId/monthly-cycles", monthlyCycleRoutes);
 app.use("/api/workspaces/:workspaceId/meal-plans", mealPlanRoutes);
 app.use("/api/workspaces/:workspaceId/finance", financeRoutes);
+app.use("/api/workspaces/:workspaceId/expenses", expenseRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

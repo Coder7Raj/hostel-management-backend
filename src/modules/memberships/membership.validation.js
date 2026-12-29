@@ -11,3 +11,7 @@ export const updateMembershipSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "Provide at least one field to update.",
   });
+
+export const rejectMembershipSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});

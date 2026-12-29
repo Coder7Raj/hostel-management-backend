@@ -1,6 +1,7 @@
 import { prisma } from "../../database/prisma.js";
 import { HttpError } from "../../utils/http-error.js";
 
+import { createNotifications } from "../notifications/notification.service.js";
 import {
   assertDateInsideCycle,
   dateToDhakaString,
@@ -212,6 +213,15 @@ export async function createRiceDeposit({
         depositKg: input.depositKg,
         signedBowls: bowls,
       },
+    });
+
+    await createNotifications({
+      tx,
+      workspaceId,
+      membershipIds: [input.membershipId],
+      title: "Rice deposited",
+      message: `A rice deposit of ${input.depositKg} kg has been added to your hostel account.`,
+      includeLeft: true,
     });
 
     return serializeRiceTransaction(transaction);
@@ -446,6 +456,15 @@ export async function createRiceAdjustment({
       },
     });
 
+    await createNotifications({
+      tx,
+      workspaceId,
+      membershipIds: [original.membershipId],
+      title: "Rice account adjusted",
+      message: `A correction has been made to your rice transaction. Reason: ${input.reason}`,
+      includeLeft: true,
+    });
+
     return serializeRiceTransaction(adjustment);
   });
 }
@@ -506,6 +525,15 @@ export async function updateResidentRiceStatus({
         appliedStatus: finalStatus,
         balanceBowls: fromHundredths(balance),
       },
+    });
+
+    await createNotifications({
+      tx,
+      workspaceId,
+      membershipIds: [membershipId],
+      title: "Rice status updated",
+      message: `Your rice account status has been updated to ${finalStatus}.`,
+      includeLeft: true,
     });
 
     return {

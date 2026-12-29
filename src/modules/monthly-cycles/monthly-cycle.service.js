@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../database/prisma.js";
 import { HttpError } from "../../utils/http-error.js";
+import { createNotifications } from "../notifications/notification.service.js";
 import { closeMonthlyFinancialCycle } from "./monthly-financial.service.js";
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
@@ -273,6 +274,52 @@ async function transitionCycle({
         ipAddress,
         userAgent,
       });
+
+      const recipients = await tx.membership.findMany({
+        where: {
+          workspaceId,
+          status: "ACTIVE",
+          ...(actorMembershipId
+            ? {
+                id: {
+                  not: actorMembershipId,
+                },
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      const cycleLabel = `${cycle.year}-${String(cycle.month).padStart(2, "0")}`;
+
+      const notificationMessages = {
+        OPEN: {
+          title: "Monthly cycle opened",
+          message: `The ${cycleLabel} monthly cycle is now open.`,
+        },
+        READY_FOR_REVIEW: {
+          title: "Monthly cycle ready for review",
+          message: `The ${cycleLabel} monthly cycle is ready for financial review.`,
+        },
+        REOPENED: {
+          title: "Monthly cycle reopened",
+          message: `The ${cycleLabel} monthly cycle has been reopened. Reason: ${reason}`,
+        },
+      };
+
+      const notification = notificationMessages[nextStatus];
+
+      if (notification && recipients.length > 0) {
+        await createNotifications({
+          tx,
+          workspaceId,
+          membershipIds: recipients.map((membership) => membership.id),
+          title: notification.title,
+          message: notification.message,
+        });
+      }
 
       return tx.monthlyCycle.findUnique({
         where: { id: cycleId },

@@ -16,6 +16,8 @@ import {
   toRiceUnits,
 } from "./monthly-financial.utils.js";
 
+import { createNotifications } from "../notifications/notification.service.js";
+
 const RICE_CASH_PREFIX = "RICE_CASH_SETTLEMENT:";
 const MEAL_COST_PREFIX = "MONTHLY_MEAL_COST:";
 
@@ -888,6 +890,35 @@ export async function closeMonthlyFinancialCycle({
           mealRate: preview.summary.mealRate,
         },
       });
+
+      const recipients = await tx.membership.findMany({
+        where: {
+          workspaceId,
+          status: "ACTIVE",
+          ...(actorMembershipId
+            ? {
+                id: {
+                  not: actorMembershipId,
+                },
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (recipients.length > 0) {
+        const cycleLabel = `${cycle.year}-${String(cycle.month).padStart(2, "0")}`;
+
+        await createNotifications({
+          tx,
+          workspaceId,
+          membershipIds: recipients.map((membership) => membership.id),
+          title: "Monthly financial cycle closed",
+          message: `The ${cycleLabel} monthly financial cycle has been successfully closed. Your monthly account snapshot is now available.`,
+        });
+      }
 
       return {
         cycle: {

@@ -1,6 +1,7 @@
 import { prisma } from "../../database/prisma.js";
 import { HttpError } from "../../utils/http-error.js";
 
+import { createNotifications } from "../notifications/notification.service.js";
 import {
   assertBeforeCutoff,
   assertDateInsideCycle,
@@ -472,6 +473,14 @@ export async function publishDailyMealPlans({
         status: "PUBLISHED",
         totalPlans: plans.length,
       },
+    });
+
+    await createNotifications({
+      tx,
+      workspaceId,
+      membershipIds: eligible.map((membership) => membership.id),
+      title: "Daily meal plans published",
+      message: `Your meal plan for ${dateString} has been published and is now confirmed.`,
     });
 
     return {

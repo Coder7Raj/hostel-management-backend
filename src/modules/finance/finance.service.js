@@ -9,6 +9,8 @@ import {
   toPaisa,
 } from "./finance.utils.js";
 
+import { createNotifications } from "../notifications/notification.service.js";
+
 async function getCycle(tx, workspaceId, cycleId) {
   const cycle = await tx.monthlyCycle.findFirst({
     where: {
@@ -248,6 +250,15 @@ export async function createMoneyTransaction({
           transactionDate: data.transactionDate,
           description: data.description,
         },
+      });
+
+      await createNotifications({
+        tx,
+        workspaceId,
+        membershipIds: [data.membershipId],
+        title: "Account transaction recorded",
+        message: `A ${data.type.toLowerCase().replaceAll("_", " ")} transaction of ৳${data.amount} has been recorded in your hostel account.`,
+        includeLeft: true,
       });
 
       return serializeMoneyTransaction(transaction);

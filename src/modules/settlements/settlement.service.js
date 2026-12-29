@@ -11,6 +11,8 @@ import {
   toMinorUnits,
 } from "./settlement.utils.js";
 
+import { createNotifications } from "../notifications/notification.service.js";
+
 async function getCycle(tx, workspaceId, cycleId) {
   const cycle = await tx.monthlyCycle.findFirst({
     where: { id: cycleId, workspaceId },
@@ -570,6 +572,16 @@ export async function confirmResidentSettlement({
           riceSettledBowls: settlement.riceSettledBowls?.toString() ?? null,
         },
         reason: input.notes ?? null,
+      });
+
+      await createNotifications({
+        tx,
+        workspaceId,
+        membershipIds: [settlement.membershipId],
+        title: "Resident settlement completed",
+        message:
+          "Your final hostel settlement has been completed. Your membership is now marked as LEFT.",
+        includeLeft: true,
       });
 
       return serializeSettlement(updated);

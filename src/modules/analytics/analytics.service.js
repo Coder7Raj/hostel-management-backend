@@ -11,6 +11,8 @@ import {
 import {
   getMealReport,
   getMonthlyOverview,
+  getRiceReport,
+  getSettlementReport,
 } from "../reports/reports.service.js";
 
 export async function getDashboardOverview({ workspaceId }) {
@@ -374,5 +376,234 @@ export async function getMealAnalytics({ workspaceId, cycleId }) {
     daily: report.daily,
 
     residents: report.residents,
+  };
+}
+
+export async function getRiceAnalytics({ workspaceId, cycleId }) {
+  const cycle = cycleId
+    ? await prisma.monthlyCycle.findFirst({
+        where: { id: cycleId, workspaceId },
+      })
+    : await prisma.monthlyCycle.findFirst({
+        where: { workspaceId },
+        orderBy: [{ startsAt: "desc" }, { createdAt: "desc" }],
+      });
+
+  if (cycleId && !cycle) {
+    throw new HttpError(404, "Monthly cycle not found.");
+  }
+
+  if (!cycle) {
+    return {
+      cycle: null,
+      summary: null,
+      residents: [],
+      daily: [],
+    };
+  }
+
+  const report = await getRiceReport({
+    workspaceId,
+    cycleId: cycle.id,
+  });
+
+  const transactions = report.transactions;
+
+  const summary = {
+    ...report.summary,
+
+    totalAdjustments: transactions.filter((item) => item.type === "ADJUSTMENT")
+      .length,
+
+    totalSettlements: transactions.filter((item) => item.type === "SETTLEMENT")
+      .length,
+
+    adjustmentBowls: report.residents.reduce(
+      (sum, item) => sum + item.adjustedBowls,
+      0,
+    ),
+
+    settledBowls: report.residents.reduce(
+      (sum, item) => sum + item.settledBowls,
+      0,
+    ),
+
+    residentCount: report.residents.length,
+  };
+
+  const dailyMap = new Map();
+
+  for (const transaction of transactions) {
+    const date = transaction.transactionDate.toISOString().slice(0, 10);
+
+    if (!dailyMap.has(date)) {
+      dailyMap.set(date, {
+        date,
+        transactionCount: 0,
+        depositBowls: 0,
+        consumptionBowls: 0,
+        adjustmentBowls: 0,
+        settlementBowls: 0,
+      });
+    }
+
+    const day = dailyMap.get(date);
+    const amount = Number(transaction.signedBowls);
+
+    day.transactionCount += 1;
+
+    if (transaction.type === "DEPOSIT") {
+      day.depositBowls += amount;
+    } else if (transaction.type === "CONSUMPTION") {
+      day.consumptionBowls += Math.abs(amount);
+    } else if (transaction.type === "ADJUSTMENT") {
+      day.adjustmentBowls += amount;
+    } else if (transaction.type === "SETTLEMENT") {
+      day.settlementBowls += amount;
+    }
+  }
+
+  return {
+    cycle: {
+      id: cycle.id,
+      year: cycle.year,
+      month: cycle.month,
+      status: cycle.status,
+    },
+
+    summary,
+
+    residents: report.residents,
+
+    daily: [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+function summarizeSettlements(settlements, reportSummary) {
+  const totalMoneyBalance = settlements.reduce(
+    (sum, item) => sum + toPaisa(item.moneyBalance),
+    0n,
+  );
+
+  const totalRiceBalanceBowls = settlements.reduce(
+    (sum, item) => sum + toRiceUnits(item.riceBalanceBowls),
+    0n,
+  );
+
+  const totalMoneySettledAmount = settlements.reduce(
+    (sum, item) => sum + toPaisa(item.moneySettledAmount ?? "0"),
+    0n,
+  );
+
+  const totalRiceSettledBowls = settlements.reduce(
+    (sum, item) => sum + toRiceUnits(item.riceSettledBowls ?? "0"),
+    0n,
+  );
+
+  return {
+    total: reportSummary.total,
+    completed: reportSummary.completed,
+    pending: reportSummary.pending,
+    inProgress: reportSummary.inProgress,
+
+    residentCount: new Set(settlements.map((item) => item.membershipId)).size,
+
+    totalMoneyBalance: fromPaisa(totalMoneyBalance),
+    totalRiceBalanceBowls: fromRiceUnits(totalRiceBalanceBowls),
+
+    totalMoneySettledAmount: fromPaisa(totalMoneySettledAmount),
+    totalRiceSettledBowls: fromRiceUnits(totalRiceSettledBowls),
+
+    currency: "BDT",
+  };
+}
+
+export async function getSettlementAnalytics({
+  workspaceId,
+  cycleId,
+  months = 6,
+}) {
+  let selectedCycle = null;
+
+  if (cycleId) {
+    selectedCycle = await prisma.monthlyCycle.findFirst({
+      where: {
+        id: cycleId,
+        workspaceId,
+      },
+    });
+
+    if (!selectedCycle) {
+      throw new HttpError(404, "Monthly cycle not found.");
+    }
+  }
+
+  const recentCycles = await prisma.monthlyCycle.findMany({
+    where: { workspaceId },
+    orderBy: [{ startsAt: "desc" }, { createdAt: "desc" }],
+    take: months,
+  });
+
+  if (!selectedCycle) {
+    selectedCycle = recentCycles[0] ?? null;
+  }
+
+  if (!selectedCycle) {
+    return {
+      cycle: null,
+      summary: null,
+      settlements: [],
+      trends: [],
+    };
+  }
+
+  const cycles = [...recentCycles];
+
+  if (!cycles.some((cycle) => cycle.id === selectedCycle.id)) {
+    cycles.push(selectedCycle);
+  }
+
+  cycles.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+  const reports = await Promise.all(
+    cycles.map((cycle) =>
+      getSettlementReport({
+        workspaceId,
+        cycleId: cycle.id,
+      }),
+    ),
+  );
+
+  const reportByCycleId = new Map(
+    cycles.map((cycle, index) => [cycle.id, reports[index]]),
+  );
+
+  const selectedReport = reportByCycleId.get(selectedCycle.id);
+  const settlements = selectedReport.settlements;
+
+  return {
+    cycle: {
+      id: selectedCycle.id,
+      year: selectedCycle.year,
+      month: selectedCycle.month,
+      status: selectedCycle.status,
+    },
+
+    summary: summarizeSettlements(settlements, selectedReport.summary),
+
+    settlements,
+
+    trends: cycles.map((cycle) => {
+      const report = reportByCycleId.get(cycle.id);
+
+      return {
+        cycleId: cycle.id,
+        year: cycle.year,
+        month: cycle.month,
+        status: cycle.status,
+
+        ...summarizeSettlements(report.settlements, report.summary),
+      };
+    }),
   };
 }

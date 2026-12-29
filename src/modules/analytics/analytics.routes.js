@@ -9,6 +9,8 @@ import {
   financialAnalyticsController,
   mealAnalyticsController,
   residentAnalyticsController,
+  riceAnalyticsController,
+  settlementAnalyticsController,
 } from "./analytics.controller.js";
 
 const router = Router({ mergeParams: true });
@@ -30,5 +32,12 @@ router.get(
 );
 
 router.get("/meals", requireRole("MAIN_ADMIN"), mealAnalyticsController);
+
+router.get("/rice", requireRole("MAIN_ADMIN"), riceAnalyticsController);
+router.get(
+  "/settlements",
+  requireRole("MAIN_ADMIN"),
+  settlementAnalyticsController,
+);
 
 export default router;

@@ -3,6 +3,8 @@ import {
   getFinancialAnalytics,
   getMealAnalytics,
   getResidentAnalytics,
+  getRiceAnalytics,
+  getSettlementAnalytics,
 } from "./analytics.service.js";
 
 import {
@@ -10,6 +12,8 @@ import {
   financialAnalyticsQuerySchema,
   mealAnalyticsQuerySchema,
   residentAnalyticsQuerySchema,
+  riceAnalyticsQuerySchema,
+  settlementAnalyticsQuerySchema,
 } from "./analytics.validation.js";
 
 export async function dashboardOverviewController(req, res) {
@@ -65,6 +69,39 @@ export async function mealAnalyticsController(req, res) {
   const data = await getMealAnalytics({
     workspaceId: req.workspaceId,
     cycleId: query.cycleId,
+  });
+
+  res.json({
+    success: true,
+    data,
+  });
+}
+
+export async function riceAnalyticsController(req, res) {
+  analyticsParamsSchema.parse(req.params);
+
+  const query = riceAnalyticsQuerySchema.parse(req.query);
+
+  const data = await getRiceAnalytics({
+    workspaceId: req.workspaceId,
+    cycleId: query.cycleId,
+  });
+
+  res.json({
+    success: true,
+    data,
+  });
+}
+
+export async function settlementAnalyticsController(req, res) {
+  analyticsParamsSchema.parse(req.params);
+
+  const query = settlementAnalyticsQuerySchema.parse(req.query);
+
+  const data = await getSettlementAnalytics({
+    workspaceId: req.workspaceId,
+    cycleId: query.cycleId,
+    months: query.months,
   });
 
   res.json({

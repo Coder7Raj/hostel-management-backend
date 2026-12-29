@@ -1,8 +1,16 @@
 import {
   getDashboardOverview,
+  getFinancialAnalytics,
+  getMealAnalytics,
   getResidentAnalytics,
 } from "./analytics.service.js";
-import { analyticsParamsSchema } from "./analytics.validation.js";
+
+import {
+  analyticsParamsSchema,
+  financialAnalyticsQuerySchema,
+  mealAnalyticsQuerySchema,
+  residentAnalyticsQuerySchema,
+} from "./analytics.validation.js";
 
 export async function dashboardOverviewController(req, res) {
   analyticsParamsSchema.parse(req.params);
@@ -22,6 +30,39 @@ export async function residentAnalyticsController(req, res) {
   const query = residentAnalyticsQuerySchema.parse(req.query);
 
   const data = await getResidentAnalytics({
+    workspaceId: req.workspaceId,
+    cycleId: query.cycleId,
+  });
+
+  res.json({
+    success: true,
+    data,
+  });
+}
+
+export async function financialAnalyticsController(req, res) {
+  analyticsParamsSchema.parse(req.params);
+
+  const query = financialAnalyticsQuerySchema.parse(req.query);
+
+  const data = await getFinancialAnalytics({
+    workspaceId: req.workspaceId,
+    cycleId: query.cycleId,
+    months: query.months,
+  });
+
+  res.json({
+    success: true,
+    data,
+  });
+}
+
+export async function mealAnalyticsController(req, res) {
+  analyticsParamsSchema.parse(req.params);
+
+  const query = mealAnalyticsQuerySchema.parse(req.query);
+
+  const data = await getMealAnalytics({
     workspaceId: req.workspaceId,
     cycleId: query.cycleId,
   });

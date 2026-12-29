@@ -6,6 +6,8 @@ import { requireWorkspace } from "../../middleware/require-workspace.js";
 
 import {
   dashboardOverviewController,
+  financialAnalyticsController,
+  mealAnalyticsController,
   residentAnalyticsController,
 } from "./analytics.controller.js";
 
@@ -20,5 +22,13 @@ router.get(
   requireRole("MAIN_ADMIN"),
   residentAnalyticsController,
 );
+
+router.get(
+  "/financial",
+  requireRole("MAIN_ADMIN"),
+  financialAnalyticsController,
+);
+
+router.get("/meals", requireRole("MAIN_ADMIN"), mealAnalyticsController);
 
 export default router;
